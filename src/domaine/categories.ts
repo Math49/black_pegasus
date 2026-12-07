@@ -29,6 +29,7 @@ export const CATEGORIES_SYSTEME = [
   "CAUTION_RENDUE",
   "FORMATION",
   "VENTE_CARTES",
+  "VENTE_BOOSTERS",
   "IMPOTS",
 ] as const;
 

@@ -155,7 +155,10 @@ test("validations serveur : téléphone, permis retiré et filiale masquée entr
     e.removeAttribute("pattern");
     e.removeAttribute("maxlength");
   });
-  await tel.fill("5550123");
+  // Valeur posée sans événement : la mise en forme du composant ne la corrige pas.
+  await tel.evaluate((e: HTMLInputElement) => {
+    e.value = "5550123";
+  });
   await page.getByRole("button", { name: "Envoyer ma demande" }).click();
   await expect(
     page.getByRole("form", { name: "Demande de formation" }).getByRole("alert"),

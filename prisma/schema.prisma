@@ -198,6 +198,9 @@ model Mouvement {
   /// Vente de cartes (BPC) à l'origine du mouvement
   venteCarteId       String?
   venteCarte         VenteCarte?        @relation(fields: [venteCarteId], references: [id])
+  /// Demande de boosters validée à l'origine du mouvement (recette ou contre-passation)
+  demandeBoosterId   String?
+  demandeBooster     DemandeBooster?    @relation(fields: [demandeBoosterId], references: [id])
   /// Clé de stockage
   justificatif       String?
   /// JUST-43-03
@@ -217,6 +220,7 @@ model Mouvement {
   @@index([semaineId, date])
   @@index([contratId])
   @@index([venteCarteId])
+  @@index([demandeBoosterId])
 }
 
 model Semaine {
@@ -278,6 +282,9 @@ model Compte {
   ventesCartes      VenteCarte[]
   encheresCreees    Enchere[]
   offresEcartees    OffreEnchere[]   @relation("OffresEcartees")
+  boostersTraites   DemandeBooster[]
+  codesRemis        CodeBooster[]    @relation("CodeRemisPar")
+  codesAnnules      CodeBooster[]    @relation("CodeAnnulePar")
 }
 
 /// Séquences annuelles (contrats, déclarations).
@@ -404,6 +411,10 @@ model Carte {
   supprimeLe  DateTime?
   lignesVente LigneVente[]
   encheres    Enchere[]
+  /// Rareté interne (jamais affichée sur le site public) ; sans rareté : hors boosters
+  rareteId    String?
+  rarete      Rarete?        @relation(fields: [rareteId], references: [id])
+  codesGagnes CodeBooster[]
 
   @@index([categorieId, ordre])
 }
@@ -509,6 +520,132 @@ model OffreEnchere {
 
   @@index([enchereId, montant])
   @@index([date])
+}
+
+// ── Boosters de cartes (docs/CONCEPTION-BOOSTERS.md) ───────────────────────
+
+enum ModeBooster {
+  /// Carte tirée parmi les cartes en stock (le stock baisse)
+  NORMAL
+  /// Carte tirée parmi les cartes épuisées (stock inchangé)
+  LEGENDAIRE
+}
+
+enum IntensiteRarete {
+  SOBRE
+  BRILLANT
+  SPECTACULAIRE
+}
+
+/// Rareté interne des cartes : nom, couleur et intensité ne sont visibles que dans le panel.
+model Rarete {
+  id        String          @id @default(cuid())
+  nom       String          @unique
+  /// Clé d'un jeton de couleur (domaine/boosters : COULEURS)
+  couleur   String
+  intensite IntensiteRarete @default(SOBRE)
+  ordre     Int             @default(0)
+  cartes    Carte[]
+  chances   ChanceBooster[]
+}
+
+model TypeBooster {
+  id                    String           @id @default(cuid())
+  nom                   String
+  /// Description publique
+  description           String           @default("")
+  prix                  Int
+  mode                  ModeBooster
+  /// Clé d'un jeton de couleur du sachet
+  couleur               String
+  /// Illustration du sachet (clé de stockage, dossier photos), facultative
+  illustration          String?
+  quantiteMaxParDemande Int              @default(5)
+  ordre                 Int              @default(0)
+  visible               Boolean          @default(true)
+  supprimeLe            DateTime?
+  chances               ChanceBooster[]
+  demandes              DemandeBooster[]
+}
+
+/// Chance d'une rareté dans un type, en points de base (10 000 = 100 %).
+model ChanceBooster {
+  typeBoosterId String
+  typeBooster   TypeBooster @relation(fields: [typeBoosterId], references: [id], onDelete: Cascade)
+  rareteId      String
+  rarete        Rarete      @relation(fields: [rareteId], references: [id])
+  poids         Int
+
+  @@id([typeBoosterId, rareteId])
+}
+
+enum StatutDemandeBooster {
+  NOUVELLE
+  VALIDEE
+  REFUSEE
+}
+
+/// Demande d'achat de boosters déposée sur le site public.
+model DemandeBooster {
+  id            String               @id @default(cuid())
+  /// BPB-2026-0001, attribué à la validation
+  numero        String?              @unique
+  typeBoosterId String
+  typeBooster   TypeBooster          @relation(fields: [typeBoosterId], references: [id])
+  /// Instantanés figés à la demande
+  typeNom       String
+  mode          ModeBooster
+  prixUnitaire  Int
+  quantite      Int
+  montant       Int
+  prenom        String
+  nom           String
+  telephone     String
+  statut        StatutDemandeBooster @default(NOUVELLE)
+  motifRefus    String?
+  creeLe        DateTime
+  traiteeLe     DateTime?
+  traiteeParId  String?
+  traiteePar    Compte?              @relation(fields: [traiteeParId], references: [id])
+  codes         CodeBooster[]
+  mouvements    Mouvement[]
+
+  @@index([statut, creeLe])
+}
+
+enum StatutCodeBooster {
+  A_OUVRIR
+  OUVERT
+  ANNULE
+}
+
+/// Un code par booster validé ; il s'ouvre une seule fois.
+model CodeBooster {
+  id          String            @id @default(cuid())
+  /// 12 caractères sans ambiguïté (affichés ABCD-EFGH-JKMN)
+  code        String            @unique
+  demandeId   String
+  demande     DemandeBooster    @relation(fields: [demandeId], references: [id])
+  /// Instantané du mode (la réserve de stock se compte sur les codes NORMAL à ouvrir)
+  mode        ModeBooster
+  statut      StatutCodeBooster @default(A_OUVRIR)
+  ouvertLe    DateTime?
+  carteId     String?
+  carte       Carte?            @relation(fields: [carteId], references: [id])
+  carteNom    String?
+  rareteNom   String?
+  /// Intensité de la mise en scène, figée à l'ouverture
+  intensite   IntensiteRarete?
+  remiseLe    DateTime?
+  remiseParId String?
+  remisePar   Compte?           @relation("CodeRemisPar", fields: [remiseParId], references: [id])
+  annuleLe    DateTime?
+  annuleParId String?
+  annulePar   Compte?           @relation("CodeAnnulePar", fields: [annuleParId], references: [id])
+
+  @@index([demandeId])
+  @@index([statut, mode])
+  @@index([statut, ouvertLe])
 }
 
 model JournalAudit {

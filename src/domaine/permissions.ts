@@ -41,6 +41,12 @@ const MATRICE = {
   "enchere.gerer": TOUS,
   /** Écarter une offre fantaisiste. */
   "enchere.ecarter": ADMIN,
+  /** Raretés, types de booster et chances (CONCEPTION-BOOSTERS D12). */
+  "booster.regler": ADMIN,
+  /** Demandes de boosters (valider, refuser) et remise des cartes gagnées. */
+  "booster.traiter": TOUS,
+  /** Annuler un code non ouvert (contre-passation). */
+  "booster.annulerCode": ADMIN,
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Action = keyof typeof MATRICE;

@@ -559,7 +559,7 @@ export const contratsLoues = (
   ).size;
 
 /** Pièce abrégée du registre imprimé : « CTR-2026-0031 » → « CTR-0031 ». */
-export const pieceAbregee = (piece: string) => piece.replace(/^(CTR|BP[LFC])-\d{4}-/, "$1-");
+export const pieceAbregee = (piece: string) => piece.replace(/^(CTR|BP[LFCB])-\d{4}-/, "$1-");
 
 // ── Export CSV du registre ─────────────────────────────────────────────────
 

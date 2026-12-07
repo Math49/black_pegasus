@@ -210,7 +210,8 @@ async function main() {
         `TRUNCATE "JournalAudit", "Mouvement", "Contrat", "Semaine", "Exemplaire", "Vehicule",
          "Categorie", "Compteur", "Parametres", "Filiale", "Session", "Account", "User", "VerificationToken",
          "Compte", "DomainePermis", "Permis", "DemandeContact", "VenteCarte", "Carte",
-         "CategorieCarte" RESTART IDENTITY CASCADE`,
+         "CategorieCarte", "CodeBooster", "DemandeBooster", "ChanceBooster", "TypeBooster",
+         "Rarete" RESTART IDENTITY CASCADE`,
       );
 
       // ── Catégories de mouvements (créées par la migration ; recréées si besoin) ──

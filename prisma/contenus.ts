@@ -270,6 +270,14 @@ export const categoriesMouvementInitiales = [
     systeme: true,
   },
   {
+    id: "VENTE_BOOSTERS",
+    nom: "Vente de boosters",
+    sens: "ENTREE",
+    filiale: "BPC",
+    justificatifObligatoire: false,
+    systeme: true,
+  },
+  {
     id: "IMPOTS",
     nom: "Impôts",
     sens: "SORTIE",

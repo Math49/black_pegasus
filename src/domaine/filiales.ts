@@ -26,6 +26,7 @@ const IMPOSEE: Partial<Record<CategorieMouvement, CodeFiliale>> = {
   CAUTION_RENDUE: "BPL",
   FORMATION: "BPF",
   VENTE_CARTES: "BPC",
+  VENTE_BOOSTERS: "BPC",
 };
 
 /** Filiale imposée par la catégorie (le choix est alors verrouillé à la saisie). */
