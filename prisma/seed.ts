@@ -290,6 +290,68 @@ async function main() {
         });
       }
 
+      // ── Boosters de démonstration : raretés selon le prix, deux types (aucune demande) ──
+      const raretes = [
+        { id: "rarete-commune", nom: "Commune", couleur: "argent", intensite: "SOBRE", ordre: 1 },
+        { id: "rarete-rare", nom: "Rare", couleur: "bleu", intensite: "BRILLANT", ordre: 2 },
+        {
+          id: "rarete-legendaire",
+          nom: "Légendaire",
+          couleur: "or",
+          intensite: "SPECTACULAIRE",
+          ordre: 3,
+        },
+      ] as const;
+      await tx.rarete.createMany({ data: [...raretes] });
+      await tx.carte.updateMany({
+        where: { prix: { gte: 900 } },
+        data: { rareteId: "rarete-legendaire" },
+      });
+      await tx.carte.updateMany({
+        where: { prix: { gte: 300, lt: 900 } },
+        data: { rareteId: "rarete-rare" },
+      });
+      await tx.carte.updateMany({
+        where: { prix: { lt: 300 } },
+        data: { rareteId: "rarete-commune" },
+      });
+      await tx.typeBooster.create({
+        data: {
+          id: "booster-eclat",
+          nom: "Éclat de Los Santos",
+          description: "Une carte de la boutique, tirée au hasard parmi les exemplaires en stock.",
+          prix: 600,
+          mode: "NORMAL",
+          couleur: "violet",
+          ordre: 1,
+          chances: {
+            create: [
+              { rareteId: "rarete-commune", poids: 7500 },
+              { rareteId: "rarete-rare", poids: 2000 },
+              { rareteId: "rarete-legendaire", poids: 500 },
+            ],
+          },
+        },
+      });
+      await tx.typeBooster.create({
+        data: {
+          id: "booster-couronne",
+          nom: "Couronne dorée",
+          description: "Une carte introuvable en boutique : seulement des cartes épuisées.",
+          prix: 4000,
+          mode: "LEGENDAIRE",
+          couleur: "or",
+          quantiteMaxParDemande: 2,
+          ordre: 2,
+          chances: {
+            create: [
+              { rareteId: "rarete-rare", poids: 6000 },
+              { rareteId: "rarete-legendaire", poids: 4000 },
+            ],
+          },
+        },
+      });
+
       // ── Comptes ──
       const comptes = new Map<string, string>(); // discordId → id
       for (const c of demo.comptes) {

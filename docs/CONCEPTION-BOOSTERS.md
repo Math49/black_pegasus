@@ -1,6 +1,6 @@
 # Conception — Boosters de Black Pégasus Cards
 
-> Statut : **validé le 07/12/2026**. Complète `docs/CONCEPTION-FILIALES.md` (§ 6, Cards) et `docs/REFONTE-ADMIN.md` (§ 3 à 5). Plan d'exécution en fin de document (phases B-1 à B-6).
+> Statut : **validé le 07/12/2026, livré (B-1 à B-6) le 07/12/2026**. Complète `docs/CONCEPTION-FILIALES.md` (§ 6, Cards) et `docs/REFONTE-ADMIN.md` (§ 3 à 5). Plan d'exécution en fin de document (phases B-1 à B-6).
 
 ## 1. Principe
 
@@ -54,7 +54,7 @@ CodeBooster       code (unique), demandeId, statut (A_OUVRIR | OUVERT | ANNULE),
 4. Normal : le stock de la carte tirée baisse de 1 (journalisé). Légendaire : stock inchangé.
 5. Le hasard vient de `crypto.randomInt` ; la fonction de tirage reçoit le générateur en paramètre pour les tests. Le journal garde le tirage (booster, rareté, carte, poids appliqués).
 
-**Disponibilité d'un booster normal** : `exemplaires éligibles − codes normaux non ouverts`. À 0, le booster s'affiche « Épuisé » et ne se commande plus ; la validation d'une demande refuse au-delà. **Garde-fou** : une vente classique ou une enchère qui ferait passer le stock éligible sous le nombre de codes réservés est refusée (message clair).
+**Disponibilité d'un booster normal** : `exemplaires éligibles des raretés du type (chance > 0) − codes normaux non ouverts des types qui partagent au moins une de ces raretés`. Un type limité aux raretés « Rare » n'est donc pas bloqué par les codes d'un type « Commune » seul. À 0, le booster s'affiche « Épuisé » et ne se commande plus ; la validation d'une demande refuse au-delà. **Garde-fou** : une vente classique ou une enchère, une correction de stock, une carte masquée ou une rareté retirée qui laisserait, pour un type, moins d'exemplaires que de codes concurrents est refusée (message clair). Toutes ces écritures prennent le même verrou transactionnel que la validation et l'ouverture.
 
 **Légendaire** : achetable tant qu'au moins une carte éligible existe. Si plus aucune carte n'est éligible au moment de l'ouverture (stock remis entre-temps), l'ouverture est refusée avec « Contactez la boutique » et le code reste utilisable.
 
@@ -115,3 +115,13 @@ Méthode de `docs/PLAN-FILIALES.md` § 1 : domaine testé d'abord, migration, se
 | **B-4** Ouverture | Action d'ouverture atomique, tirage, stock, écran Ouvertures (carte à remettre, « Carte remise ») ; page d'ouverture fonctionnelle en CSS. | e2e : deux ouvertures simultanées du même code → une seule ; booster normal sur le dernier exemplaire ; légendaire ne touche pas au stock ; code déjà ouvert → résultat affiché. |
 | **B-5** Expérience 3D | Liste en sachets CSS 3D + Motion ; scène d'ouverture React Three Fiber (déchirure, carte holographique, particules, intensité par rareté), chargement différé, repli CSS ; essais mobile. | 60 images/s visées sur ordinateur, repli fluide sur mobile ; animations réduites respectées ; captures et vidéo courte à valider. |
 | **B-6** Finitions | Seed de démonstration (raretés, deux types), responsive, axe, documentation de déploiement, bilan « reste à valider ». | Suite complète au vert ; déploiement documenté. |
+
+## 9. Livré et reste à valider
+
+Livré : réglages (raretés, types, chances, aperçu), rareté des cartes (panneau, filtre, attribution groupée), demandes publiques et boîte des demandes, codes et recette `BPB` au registre, annulation contre-passée, ouverture atomique et idempotente, écran Ouvertures et remise journalisée, vitrine CSS 3D, scène WebGL (three + React Three Fiber, chargée à la demande, repli CSS et animations réduites), seed de démonstration (trois raretés, « Éclat » et « Couronne »), e2e (réglages, demandes, ouverture, 3D, axe, mobile).
+
+Reste à valider par le client :
+- noms, couleurs et pourcentages des raretés et des types réels (à saisir en production, rien n'est créé automatiquement) ;
+- prix et quantité maximale par demande de chaque type ;
+- rendu de la scène d'ouverture sur les machines des joueurs (mobile et ordinateurs modestes) ;
+- textes publics de la page Boosters (présentation, message « Contactez la boutique »).

@@ -19,3 +19,18 @@ export async function connexion(page: Page, nom: string) {
   await page.getByRole("button", { name: new RegExp(`^${nom}`) }).click();
   await expect(page).toHaveURL(/\/admin(\/acces-refuse)?$/);
 }
+
+/** Raretés de toutes les cartes (seed), à restaurer après un test de boosters. */
+export async function instantaneRaretes() {
+  return sql<{ id: string; rareteId: string | null }>(`SELECT id, "rareteId" FROM "Carte"`);
+}
+
+export async function restaurerRaretes(lignes: { id: string; rareteId: string | null }[]) {
+  for (const l of lignes)
+    await sql(`UPDATE "Carte" SET "rareteId" = $2 WHERE id = $1`, [l.id, l.rareteId]);
+}
+
+/** Retire la rareté de toutes les cartes : seules celles du test entrent dans les boosters. */
+export async function isolerBoosters() {
+  await sql(`UPDATE "Carte" SET "rareteId" = NULL`);
+}

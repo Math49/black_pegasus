@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { connexion, sql } from "./outils";
+import { connexion, instantaneRaretes, isolerBoosters, restaurerRaretes, sql } from "./outils";
 
 // Phase B-4 : ouverture des boosters (tirage, stock, unicité) et remise des cartes.
 
@@ -17,6 +17,7 @@ const CODES = {
 const formate = (c: string) => c.match(/.{4}/g)!.join("-");
 
 let stocks: { nom: string; stock: number }[] = [];
+let raretes: Awaited<ReturnType<typeof instantaneRaretes>> = [];
 
 async function nettoyer() {
   await sql(`DELETE FROM "CodeBooster" WHERE code LIKE 'EEEEEEEEEEE%'`);
@@ -38,6 +39,8 @@ test.describe("ouverture des boosters", () => {
   });
   test.beforeAll(async () => {
     await nettoyer();
+    raretes = await instantaneRaretes();
+    await isolerBoosters();
     stocks = await sql(
       `SELECT nom, stock FROM "Carte" WHERE nom IN ('Faucon pèlerin', 'Phénix solaire')`,
     );
@@ -74,6 +77,7 @@ test.describe("ouverture des boosters", () => {
       ('e2e-c4', '${CODES.annule}', 'e2e-b4-LEGENDAIRE', 'LEGENDAIRE', 'ANNULE')`);
   });
   test.afterAll(async () => {
+    await restaurerRaretes(raretes);
     await nettoyer();
     for (const c of stocks)
       await sql(`UPDATE "Carte" SET stock = $2 WHERE nom = $1`, [c.nom, c.stock]);

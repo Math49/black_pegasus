@@ -205,7 +205,7 @@ function FicheDemande({
           <span className="text-xs text-texte-doux">
             {demande.numero ? `${demande.numero} · ` : ""}Reçue {demande.creeLe}
           </span>
-          <h3 className="m-0 titre text-lg font-semibold">{demande.client}</h3>
+          <h2 className="m-0 titre text-lg font-semibold">{demande.client}</h2>
           <span className="flex items-center gap-2 text-sm text-texte-doux">
             <Icon nom="telephone" taille={14} />
             <span className="chiffres">{demande.telephone}</span>

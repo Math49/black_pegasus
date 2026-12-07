@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { connexion, sql } from "./outils";
+import { connexion, instantaneRaretes, restaurerRaretes, sql } from "./outils";
 
 // Phase B-2 : réglages des boosters (raretés, attribution, types et chances).
 
@@ -15,8 +15,15 @@ async function nettoyer() {
 }
 
 test.describe("réglages des boosters", () => {
-  test.beforeAll(nettoyer);
-  test.afterAll(nettoyer);
+  let raretes: Awaited<ReturnType<typeof instantaneRaretes>> = [];
+  test.beforeAll(async () => {
+    await nettoyer();
+    raretes = await instantaneRaretes();
+  });
+  test.afterAll(async () => {
+    await restaurerRaretes(raretes);
+    await nettoyer();
+  });
 
   test("raretés, attribution groupée, type et chances", async ({ page }) => {
     await connexion(page, "Vincent Moretti");
@@ -103,6 +110,14 @@ test.describe("réglages des boosters", () => {
     await page.waitForLoadState("networkidle");
     const page2 = await new AxeBuilder({ page }).analyze();
     expect(page2.violations.map((v) => `${v.id} ${v.nodes[0]?.target}`)).toEqual([]);
+
+    // Mobile : pas de débordement horizontal.
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.reload();
+    const deborde = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(deborde).toBeLessThanOrEqual(0);
   });
 
   test("rareté d'une carte depuis l'écran Cartes, filtre par rareté", async ({ page }) => {

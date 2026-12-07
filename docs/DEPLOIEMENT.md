@@ -53,7 +53,7 @@ Les variables sont décrites dans **`.env.production.example`** (à copier en `.
 
 ## Premier lancement
 
-Depuis F-3, `db:init-prod` crée également le catalogue Formation validé (licences navigation et pilotage à 4 000 $) si ses deux tables de catalogue sont vides. Les démarrages suivants ne rétablissent pas les permis supprimés et n’écrasent pas les modifications du panel. Aucune demande de démonstration n’est ajoutée en production. La visibilité de BPF reste celle de ses paramètres ; pour ouvrir la section, activer « Visible sur le site » dans la fiche Formation. Depuis F-4, le catalogue Cards n'est pas créé automatiquement : saisir catégories et cartes dans **Cards › Cartes**, puis rendre la filiale Cards visible dans Paramètres.
+Depuis F-3, `db:init-prod` crée également le catalogue Formation validé (licences navigation et pilotage à 4 000 $) si ses deux tables de catalogue sont vides. Les démarrages suivants ne rétablissent pas les permis supprimés et n’écrasent pas les modifications du panel. Aucune demande de démonstration n’est ajoutée en production. La visibilité de BPF reste celle de ses paramètres ; pour ouvrir la section, activer « Visible sur le site » dans la fiche Formation. Depuis F-4, le catalogue Cards n'est pas créé automatiquement : saisir catégories et cartes dans **Cards › Cartes**, puis rendre la filiale Cards visible dans Paramètres. Depuis B-6, les boosters ne demandent aucune nouvelle variable : la migration ajoute leurs tables et la catégorie `VENTE_BOOSTERS`. Un administrateur crée les raretés et les types dans **Cards › Boosters › Réglages**, attribue une rareté aux cartes, puis rend les types visibles ; sans type visible, la page publique Boosters reste vide.
 
 1. Créer la stack dans Portainer à partir de `docker-compose.yml`. Les scripts du dossier `deploiement/` doivent être présents à côté (stack depuis le dépôt Git, ou fichiers copiés sur le VPS).
 2. Renseigner les variables, y compris celles de première initialisation.
@@ -113,3 +113,4 @@ Tout le circuit a été testé en local le 21/10/2026 : image `execution`, stack
 - La connexion Discord aboutit au tableau de bord.
 - Créer un contrat de test, puis ouvrir son PDF : cela vérifie Chromium et le volume de fichiers. Annuler ensuite ce contrat (administrateur).
 - Lancer une sauvegarde immédiate et vérifier les deux archives.
+- Si les boosters sont configurés : ouvrir `/cards/boosters` et vérifier que la vitrine s'affiche.

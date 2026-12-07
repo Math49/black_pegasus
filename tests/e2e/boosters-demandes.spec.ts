@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { connexion, sql } from "./outils";
+import { connexion, instantaneRaretes, isolerBoosters, restaurerRaretes, sql } from "./outils";
 
 // Phase B-3 : demandes publiques, validation (codes, recette BPB), refus, annulation, réserve.
 
@@ -11,6 +11,7 @@ const CLIENT = { prenom: "Ada", nom: "Boosterienne" };
 const CARTES = ["Faucon pèlerin", "Loup des neiges"];
 
 let stocks: { nom: string; stock: number }[] = [];
+let raretes: Awaited<ReturnType<typeof instantaneRaretes>> = [];
 let compteurBpb: number | null = null;
 let compteursSemaines: { id: string; compteurOperations: number }[] = [];
 
@@ -28,6 +29,7 @@ async function nettoyer() {
 
 async function demander(page: Page, quantite: number) {
   await page.goto("/cards/boosters");
+  await page.getByRole("button", { name: /^E2E Éclat,/ }).click();
   await page.getByRole("button", { name: "Acheter E2E Éclat" }).click();
   const form = page.getByRole("form", { name: "Demande de booster E2E Éclat" });
   await form.getByLabel("Prénom").fill(CLIENT.prenom);
@@ -56,6 +58,8 @@ test.describe("demandes de boosters", () => {
 
   test.beforeAll(async () => {
     await nettoyer();
+    raretes = await instantaneRaretes();
+    await isolerBoosters();
     stocks = await sql(`SELECT nom, stock FROM "Carte" WHERE nom = ANY($1)`, [CARTES]);
     compteurBpb =
       (await sql<{ valeur: number }>(`SELECT valeur FROM "Compteur" WHERE cle = 'BPB-2026'`))[0]
@@ -75,6 +79,7 @@ test.describe("demandes de boosters", () => {
     await sql(`INSERT INTO "ChanceBooster" VALUES ('${TYPE}', '${RARETE}', 10000)`);
   });
   test.afterAll(async () => {
+    await restaurerRaretes(raretes);
     await nettoyer();
     for (const c of stocks)
       await sql(`UPDATE "Carte" SET stock = $2 WHERE nom = $1`, [c.nom, c.stock]);
@@ -107,6 +112,19 @@ test.describe("demandes de boosters", () => {
     const fiche = page.getByRole("article", { name: `Demande de ${CLIENT.prenom} ${CLIENT.nom}` });
     await expect(fiche).toContainText("3 × E2E Éclat");
     await expect(fiche).toContainText("$1 500");
+    const axePanel = await new AxeBuilder({ page }).analyze();
+    expect(axePanel.violations.map((v) => `${v.id} ${v.nodes[0]?.target}`)).toEqual([]);
+    // Mobile : aucun débordement horizontal des écrans boosters du panel.
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const url of ["/admin/cards/boosters", "/admin/cards/boosters/ouvertures"]) {
+      await page.goto(url);
+      const deborde = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(deborde, url).toBeLessThanOrEqual(0);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/admin/cards/boosters");
     await fiche.getByRole("button", { name: "Valider le paiement" }).click();
     await page.getByRole("button", { name: "Valider et générer les codes" }).click();
     await expect(fiche).toHaveCount(0);
@@ -154,6 +172,7 @@ test.describe("demandes de boosters", () => {
 
     // Plus rien de disponible : le booster s'affiche épuisé.
     await page.goto("/cards/boosters");
+    await page.getByRole("button", { name: /^E2E Éclat,.*épuisé$/ }).click();
     await expect(page.getByRole("button", { name: "E2E Éclat : épuisé" })).toBeDisabled();
   });
 
@@ -202,6 +221,7 @@ test.describe("demandes de boosters", () => {
 
     // Formulaire forcé au-delà de la disponibilité : le serveur refuse.
     await page.goto("/cards/boosters");
+    await page.getByRole("button", { name: /^E2E Éclat,/ }).click();
     await page.getByRole("button", { name: "Acheter E2E Éclat" }).click();
     const form = page.getByRole("form", { name: "Demande de booster E2E Éclat" });
     await form.getByLabel("Prénom").fill(CLIENT.prenom);

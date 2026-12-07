@@ -1,6 +1,10 @@
 import { randomInt } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  codesConcurrents,
+  raretesTirables,
+  stockTirable,
+  type Reserve,
   ALPHABET_CODE,
   carteEligible,
   disponibilite,
@@ -87,24 +91,71 @@ describe("éligibilité et disponibilité", () => {
     expect(carteEligible(carte({ id: "a", stock: 0, visible: false }), "LEGENDAIRE")).toBe(false);
   });
 
-  it("normal : exemplaires éligibles moins codes réservés", () => {
+  const communes = [{ rareteId: "commune", poids: 10000 }];
+  const resa = (typeId: string, raretes: string[], codes: number): Reserve => ({
+    typeId,
+    raretes,
+    codes,
+  });
+
+  it("raretés tirables : chance supérieure à 0", () => {
+    expect(
+      raretesTirables([
+        { rareteId: "commune", poids: 9000 },
+        { rareteId: "rare", poids: 0 },
+        { rareteId: "mythique", poids: 1000 },
+      ]),
+    ).toEqual(["commune", "mythique"]);
+  });
+
+  it("normal : exemplaires des raretés du type moins codes concurrents", () => {
     const cartes = [
       carte({ id: "a", stock: 3 }),
       carte({ id: "b", stock: 2 }),
       carte({ id: "c", stock: 4, visible: false }),
+      carte({ id: "d", stock: 7, rareteId: "rare" }),
     ];
-    expect(disponibilite("NORMAL", cartes, 0)).toEqual({ achetable: true, restant: 5 });
-    expect(disponibilite("NORMAL", cartes, 4)).toEqual({ achetable: true, restant: 1 });
-    expect(disponibilite("NORMAL", cartes, 5)).toEqual({ achetable: false, restant: 0 });
-    expect(disponibilite("NORMAL", cartes, 9)).toEqual({ achetable: false, restant: 0 });
+    expect(disponibilite("NORMAL", communes, cartes, [])).toEqual({ achetable: true, restant: 5 });
+    expect(disponibilite("NORMAL", communes, cartes, [resa("t", ["commune"], 4)])).toEqual({
+      achetable: true,
+      restant: 1,
+    });
+    expect(disponibilite("NORMAL", communes, cartes, [resa("t", ["commune"], 5)])).toEqual({
+      achetable: false,
+      restant: 0,
+    });
+    expect(disponibilite("NORMAL", communes, cartes, [resa("t", ["commune"], 9)]).restant).toBe(0);
+    // Codes d'un type limité aux raretés « rare » : sans effet sur les communes.
+    expect(disponibilite("NORMAL", communes, cartes, [resa("u", ["rare"], 6)]).restant).toBe(5);
   });
 
-  it("légendaire : achetable tant qu'une carte épuisée est éligible", () => {
-    expect(disponibilite("LEGENDAIRE", [carte({ id: "a", stock: 0 })], 3)).toEqual({
+  it("codes concurrents et stock tirable", () => {
+    const reserves = [
+      resa("t", ["commune", "rare"], 2),
+      resa("u", ["rare"], 3),
+      resa("v", ["mythique"], 1),
+    ];
+    expect(codesConcurrents(["commune"], reserves)).toBe(2);
+    expect(codesConcurrents(["rare"], reserves)).toBe(5);
+    expect(codesConcurrents(["commune", "mythique"], reserves)).toBe(3);
+    const cartes = [carte({ id: "a", stock: 3 }), carte({ id: "b", stock: 2, rareteId: "rare" })];
+    expect(stockTirable(cartes, ["commune"])).toBe(3);
+    expect(stockTirable(cartes, ["commune", "rare"])).toBe(5);
+    expect(stockTirable(cartes, [])).toBe(0);
+  });
+
+  it("légendaire : achetable tant qu'une carte épuisée de ses raretés est éligible", () => {
+    expect(disponibilite("LEGENDAIRE", communes, [carte({ id: "a", stock: 0 })], [])).toEqual({
       achetable: true,
       restant: null,
     });
-    expect(disponibilite("LEGENDAIRE", [carte({ id: "a", stock: 1 })], 0).achetable).toBe(false);
+    expect(
+      disponibilite("LEGENDAIRE", communes, [carte({ id: "a", stock: 0, rareteId: "rare" })], [])
+        .achetable,
+    ).toBe(false);
+    expect(
+      disponibilite("LEGENDAIRE", communes, [carte({ id: "a", stock: 1 })], []).achetable,
+    ).toBe(false);
   });
 
   it("quantité maximale d'une demande", () => {
@@ -118,10 +169,26 @@ describe("éligibilité et disponibilité", () => {
     expect(() => verifierQuantite(2, 2)).not.toThrow();
   });
 
-  it("garde-fou des ventes : le stock éligible couvre les codes réservés", () => {
-    expect(() => verifierReserveBoosters(3, 3)).not.toThrow();
-    expect(() => verifierReserveBoosters(2, 3)).toThrow("3 boosters non ouverts");
-    expect(() => verifierReserveBoosters(0, 1)).toThrow("1 booster non ouvert");
+  it("garde-fou des ventes : le stock de chaque type couvre ses codes non ouverts", () => {
+    const cartes = [carte({ id: "a", stock: 3 }), carte({ id: "b", stock: 1, rareteId: "rare" })];
+    expect(() => verifierReserveBoosters(cartes, [resa("t", ["commune"], 3)])).not.toThrow();
+    expect(() => verifierReserveBoosters(cartes, [resa("t", ["commune"], 4)])).toThrow(
+      "4 boosters non ouverts",
+    );
+    expect(() => verifierReserveBoosters(cartes, [resa("u", ["rare"], 2)])).toThrow(
+      "2 boosters non ouverts",
+    );
+    // Deux types se partagent les communes : 2 + 2 > 3.
+    expect(() =>
+      verifierReserveBoosters(cartes, [
+        resa("t", ["commune"], 2),
+        resa("u", ["commune", "rare"], 2),
+      ]),
+    ).toThrow("4 boosters non ouverts");
+    expect(() =>
+      verifierReserveBoosters([carte({ id: "a", stock: 0 })], [resa("t", ["commune"], 1)]),
+    ).toThrow("1 booster non ouvert");
+    expect(() => verifierReserveBoosters([], [resa("t", ["commune"], 0)])).not.toThrow();
   });
 });
 

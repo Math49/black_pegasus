@@ -18,7 +18,9 @@ import {
   verifierReserveBoosters,
   type CarteBooster,
   type DemandeBoosterSaisie,
+  raretesTirables,
   type Chance,
+  type Reserve,
   type IntensiteRarete,
   type ModeBooster,
 } from "@/domaine/boosters";
@@ -88,10 +90,6 @@ export async function lireCartesBoosters(db: Lecteur): Promise<
  */
 export const verrouReserve = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(4247)`;
 
-/** Codes de boosters normaux validés et non ouverts : chacun réserve un exemplaire (D4). */
-export const codesReserves = (db: Pick<Tx, "codeBooster">) =>
-  db.codeBooster.count({ where: { statut: "A_OUVRIR", mode: "NORMAL" } });
-
 /**
  * Garde-fou à appeler à la fin d'une écriture qui peut réduire le stock éligible (vente,
  * enchère, correction de stock, carte masquée ou retirée, rareté retirée) : la transaction
@@ -99,13 +97,32 @@ export const codesReserves = (db: Pick<Tx, "codeBooster">) =>
  */
 export async function verifierReserveTx(tx: Tx) {
   await verrouReserve(tx);
-  const reserves = await codesReserves(tx);
-  if (reserves === 0) return;
-  const cartes = await lireCartesBoosters(tx);
-  const stockEligible = cartes
-    .filter((c) => carteEligible(c, "NORMAL"))
-    .reduce((t, c) => t + c.stock, 0);
-  verifierReserveBoosters(stockEligible, reserves);
+  const reserves = await lireReserves(tx);
+  if (reserves.length === 0) return;
+  verifierReserveBoosters(await lireCartesBoosters(tx), reserves);
+}
+
+/**
+ * Codes normaux non ouverts, regroupés par type avec les raretés que ce type peut tirer
+ * (chances actuelles).
+ */
+export async function lireReserves(db: Pick<Tx, "codeBooster" | "chanceBooster">) {
+  const codes = await db.codeBooster.findMany({
+    where: { statut: "A_OUVRIR", mode: "NORMAL" },
+    select: { demande: { select: { typeBoosterId: true } } },
+  });
+  const parType = new Map<string, number>();
+  for (const c of codes)
+    parType.set(c.demande.typeBoosterId, (parType.get(c.demande.typeBoosterId) ?? 0) + 1);
+  if (parType.size === 0) return [];
+  const chances = await db.chanceBooster.findMany({
+    where: { typeBoosterId: { in: [...parType.keys()] } },
+  });
+  return [...parType].map(([typeId, n]): Reserve => ({
+    typeId,
+    raretes: raretesTirables(chances.filter((c) => c.typeBoosterId === typeId)),
+    codes: n,
+  }));
 }
 
 // ── Lectures du panel ───────────────────────────────────────────────────────
@@ -123,7 +140,7 @@ export async function lireReglagesBoosters() {
       include: { chances: true },
     }),
     lireCartesBoosters(prisma),
-    codesReserves(prisma),
+    lireReserves(prisma),
   ]);
   // Cartes éligibles par rareté et par mode : signale une rareté vide dans un type.
   const eligibles = (mode: ModeBooster) =>
@@ -137,11 +154,11 @@ export async function lireReglagesBoosters() {
     raretes,
     types: types.map((t) => ({
       ...t,
-      disponibilite: disponibilite(t.mode, cartes, t.mode === "NORMAL" ? reserves : 0),
+      disponibilite: disponibilite(t.mode, t.chances, cartes, reserves),
     })),
     cartes,
     eligibles: { NORMAL: eligibles("NORMAL"), LEGENDAIRE: eligibles("LEGENDAIRE") },
-    reserves,
+    reserves: reserves.reduce((n, x) => n + x.codes, 0),
   };
 }
 
@@ -371,14 +388,15 @@ export async function lireBoostersPublics() {
         couleur: true,
         illustration: true,
         quantiteMaxParDemande: true,
+        chances: { select: { rareteId: true, poids: true } },
       },
     }),
     lireCartesBoosters(prisma),
-    codesReserves(prisma),
+    lireReserves(prisma),
   ]);
-  // Aucune rareté ni chance n'est exposée au public (D3).
-  return types.map((t) => {
-    const d = disponibilite(t.mode, cartes, t.mode === "NORMAL" ? reserves : 0);
+  // Aucune rareté ni chance n'est exposée au public (D3) : elles ne quittent pas ce service.
+  return types.map(({ chances, ...t }) => {
+    const d = disponibilite(t.mode, chances, cartes, reserves);
     return { ...t, disponibilite: d, quantiteMax: quantiteMaxDemande(t.quantiteMaxParDemande, d) };
   });
 }
@@ -391,12 +409,14 @@ export async function recevoirDemandeBooster(d: DemandeBoosterSaisie) {
     if (!cards?.visible) throw new ErreurMetier("Les boosters sont indisponibles pour le moment.");
     const type = await tx.typeBooster.findFirst({
       where: { id: d.typeBoosterId, visible: true, supprimeLe: null },
+      include: { chances: true },
     });
     if (!type) throw new ErreurMetier("Ce booster n’est plus proposé.");
     const dispo = disponibilite(
       type.mode,
+      type.chances,
       await lireCartesBoosters(tx),
-      type.mode === "NORMAL" ? await codesReserves(tx) : 0,
+      await lireReserves(tx),
     );
     verifierQuantite(d.quantite, quantiteMaxDemande(type.quantiteMaxParDemande, dispo));
     const demande = await tx.demandeBooster.create({
@@ -481,13 +501,17 @@ export async function validerDemandeBooster(acteur: CompteConnecte, id: string) 
     const d = await tx.demandeBooster.findUnique({ where: { id } });
     if (!d) throw new ErreurMetier("Demande introuvable.");
     if (d.statut !== "NOUVELLE") throw new ErreurMetier("Cette demande a déjà été traitée.");
-    const type = await tx.typeBooster.findUnique({ where: { id: d.typeBoosterId } });
+    const type = await tx.typeBooster.findUnique({
+      where: { id: d.typeBoosterId },
+      include: { chances: true },
+    });
     if (!type) throw new ErreurMetier("Type de booster introuvable.");
     // La disponibilité se mesure maintenant, pas au dépôt de la demande.
     const dispo = disponibilite(
       d.mode,
+      type.chances,
       await lireCartesBoosters(tx),
-      d.mode === "NORMAL" ? await codesReserves(tx) : 0,
+      await lireReserves(tx),
     );
     if (!dispo.achetable)
       throw new ErreurMetier("Ce booster est épuisé : refusez la demande ou ajoutez du stock.");

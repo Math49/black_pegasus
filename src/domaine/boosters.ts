@@ -105,18 +105,47 @@ export type Disponibilite = {
   restant: number | null;
 };
 
+/** Codes normaux non ouverts d'un type, et les raretés que ce type peut tirer. */
+export type Reserve = { typeId: string; raretes: readonly string[]; codes: number };
+
+/** Raretés réellement tirables d'un type : chance supérieure à 0. */
+export const raretesTirables = (chances: readonly Chance[]) =>
+  chances.filter((c) => c.poids > 0).map((c) => c.rareteId);
+
 /**
- * Normal : exemplaires éligibles moins les codes déjà validés et non ouverts (D4).
- * Légendaire : achetable tant qu'une carte épuisée éligible existe.
+ * Codes qui pèsent sur le stock d'un ensemble de raretés : ceux de tout type dont les raretés
+ * le recoupent (un tel code peut y prendre un exemplaire).
+ */
+export const codesConcurrents = (raretes: readonly string[], reserves: readonly Reserve[]) =>
+  reserves
+    .filter((r) => r.raretes.some((id) => raretes.includes(id)))
+    .reduce((t, r) => t + r.codes, 0);
+
+/** Exemplaires éligibles (mode normal) dans un ensemble de raretés. */
+export const stockTirable = (cartes: readonly CarteBooster[], raretes: readonly string[]) =>
+  cartes
+    .filter((c) => carteEligible(c, "NORMAL") && raretes.includes(c.rareteId!))
+    .reduce((t, c) => t + c.stock, 0);
+
+/**
+ * Normal : exemplaires des raretés tirables du type, moins les codes non ouverts qui peuvent
+ * y puiser (D4). Légendaire : achetable tant qu'une carte épuisée d'une de ses raretés existe.
  */
 export function disponibilite(
   mode: ModeBooster,
+  chances: readonly Chance[],
   cartes: readonly CarteBooster[],
-  codesReserves: number,
+  reserves: readonly Reserve[],
 ): Disponibilite {
-  const eligibles = cartes.filter((c) => carteEligible(c, mode));
-  if (mode === "LEGENDAIRE") return { achetable: eligibles.length > 0, restant: null };
-  const restant = Math.max(0, eligibles.reduce((t, c) => t + c.stock, 0) - codesReserves);
+  const raretes = raretesTirables(chances);
+  if (mode === "LEGENDAIRE")
+    return {
+      achetable: cartes.some(
+        (c) => carteEligible(c, "LEGENDAIRE") && raretes.includes(c.rareteId!),
+      ),
+      restant: null,
+    };
+  const restant = Math.max(0, stockTirable(cartes, raretes) - codesConcurrents(raretes, reserves));
   return { achetable: restant > 0, restant };
 }
 
@@ -125,14 +154,22 @@ export const quantiteMaxDemande = (quantiteMaxType: number, d: Disponibilite) =>
   d.achetable ? Math.min(quantiteMaxType, d.restant ?? quantiteMaxType) : 0;
 
 /**
- * Garde-fou des ventes classiques et des enchères (§ 3) : le stock éligible au booster normal
- * ne doit pas passer sous le nombre de codes réservés.
+ * Garde-fou des ventes classiques, enchères et corrections de stock (§ 3) : pour chaque type
+ * qui a des codes non ouverts, ses raretés tirables doivent garder assez d'exemplaires pour
+ * tous les codes qui peuvent y puiser.
  */
-export function verifierReserveBoosters(stockEligibleApres: number, codesReserves: number): void {
-  if (stockEligibleApres < codesReserves)
-    throw new ErreurMetier(
-      `Ces exemplaires sont réservés par ${codesReserves} booster${codesReserves > 1 ? "s" : ""} non ouvert${codesReserves > 1 ? "s" : ""} : vente impossible.`,
-    );
+export function verifierReserveBoosters(
+  cartes: readonly CarteBooster[],
+  reserves: readonly Reserve[],
+): void {
+  for (const r of reserves) {
+    if (r.codes === 0) continue;
+    const besoin = codesConcurrents(r.raretes, reserves);
+    if (stockTirable(cartes, r.raretes) < besoin)
+      throw new ErreurMetier(
+        `Ces exemplaires sont réservés par ${besoin} booster${besoin > 1 ? "s" : ""} non ouvert${besoin > 1 ? "s" : ""} : vente impossible.`,
+      );
+  }
 }
 
 // ── Tirage ──────────────────────────────────────────────────────────────────

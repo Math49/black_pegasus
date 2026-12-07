@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { sql } from "./outils";
+import { instantaneRaretes, restaurerRaretes, sql } from "./outils";
 
 // Phase B-5 : vitrine des boosters et scène WebGL d'ouverture, animations actives.
 
@@ -10,6 +10,7 @@ const RARETE = "e2e-b5-rarete";
 const TYPES = ["e2e-b5-or", "e2e-b5-violet"];
 const CODE = "FFFFFFFFFFF2";
 let stockInitial = 0;
+let raretes: Awaited<ReturnType<typeof instantaneRaretes>> = [];
 
 async function nettoyer() {
   await sql(`DELETE FROM "CodeBooster" WHERE code = '${CODE}'`);
@@ -28,6 +29,7 @@ test.describe("boosters en 3D", () => {
   });
   test.beforeAll(async () => {
     await nettoyer();
+    raretes = await instantaneRaretes();
     [{ stock: stockInitial }] = await sql<{ stock: number }>(
       `SELECT stock FROM "Carte" WHERE nom = 'Mouette du port'`,
     );
@@ -52,6 +54,7 @@ test.describe("boosters en 3D", () => {
       VALUES ('e2e-b5-code', '${CODE}', 'e2e-b5-demande', 'NORMAL')`);
   });
   test.afterAll(async () => {
+    await restaurerRaretes(raretes);
     await nettoyer();
     await sql(`UPDATE "Carte" SET stock = $1 WHERE nom = 'Mouette du port'`, [stockInitial]);
   });
