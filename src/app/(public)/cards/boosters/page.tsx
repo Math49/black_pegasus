@@ -5,6 +5,7 @@ import { lireFiliale } from "@/services/site";
 import { urlPhoto } from "@/services/stockage";
 import { Wrap } from "@/composants/site/Mise";
 import { EnTeteSection } from "@/composants/site/Vitrine";
+import { SaisieCode } from "@/composants/site/boosters/SaisieCode";
 import { VitrineBoosters } from "@/composants/site/boosters/VitrineBoosters";
 
 export async function generateMetadata() {
@@ -22,13 +23,16 @@ async function Boosters() {
   return (
     <div data-filiale="cards">
       <Wrap as="section" aria-labelledby="titre-boosters" className="flex flex-col gap-12 py-16">
-        <EnTeteSection id="titre-boosters" surtitre="Black Pégasus Cards" titre="Boosters">
-          <p className="m-0 max-w-[640px] text-lg leading-relaxed text-texte-doux">
-            Choisissez un booster et envoyez votre demande. Après le paiement en jeu, l’équipe vous
-            remet un code par booster : vous l’ouvrez ici, et la carte gagnée vous est remise en
-            boutique.
-          </p>
-        </EnTeteSection>
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,420px)] items-end gap-10 max-lg:grid-cols-1">
+          <EnTeteSection id="titre-boosters" surtitre="Black Pégasus Cards" titre="Boosters">
+            <p className="m-0 max-w-[640px] text-lg leading-relaxed text-texte-doux">
+              Choisissez un booster et envoyez votre demande. Après le paiement en jeu, l’équipe
+              vous remet un code par booster : vous l’ouvrez ici, et la carte gagnée vous est remise
+              en boutique.
+            </p>
+          </EnTeteSection>
+          <SaisieCode />
+        </div>
         <VitrineBoosters
           boosters={boosters.map((b) => ({
             id: b.id,

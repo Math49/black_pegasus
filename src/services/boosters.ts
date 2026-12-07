@@ -12,6 +12,7 @@ import {
   montantDemande,
   motifVenteBoosters,
   quantiteMaxDemande,
+  tirerCarte,
   verifierChances,
   verifierQuantite,
   verifierReserveBoosters,
@@ -642,6 +643,170 @@ export async function annulerCodeBooster(acteur: CompteConnecte, codeId: string)
       action: "booster.code.annuler",
       cible: `DemandeBooster:${d.numero}`,
       details: { code: formaterCode(code.code), rembourse: d.prixUnitaire },
+    });
+  });
+  revaliderBoosters();
+}
+
+// ── Ouverture (D4, D6) ──────────────────────────────────────────────────────
+
+export type ResultatOuverture = {
+  carteNom: string;
+  /** Photo publique filigranée, ou null (visuel par défaut). */
+  photoUrl: string | null;
+  intensite: IntensiteRarete;
+  ouvertLe: Date;
+};
+
+const versResultat = (c: {
+  carteNom: string | null;
+  intensite: IntensiteRarete | null;
+  ouvertLe: Date | null;
+  carte: { id: string; photo: string | null; visible: boolean; supprimeLe: Date | null } | null;
+}): ResultatOuverture => ({
+  carteNom: c.carteNom ?? "",
+  photoUrl:
+    c.carte?.photo && c.carte.visible && !c.carte.supprimeLe
+      ? `/api/cartes/${c.carte.id}/photo`
+      : null,
+  intensite: c.intensite ?? "SOBRE",
+  ouvertLe: c.ouvertLe!,
+});
+
+const AVEC_CARTE = {
+  carte: { select: { id: true, photo: true, visible: true, supprimeLe: true } },
+  demande: {
+    select: {
+      typeNom: true,
+      mode: true,
+      typeBooster: { select: { couleur: true, illustration: true } },
+    },
+  },
+} as const;
+
+/** État public d'un code (aucune donnée du client, aucune rareté nommée). */
+export async function lireCodePublic(code: string) {
+  await connection();
+  const c = await prisma.codeBooster.findUnique({ where: { code }, include: AVEC_CARTE });
+  if (!c || c.statut === "ANNULE") return null;
+  return {
+    code: c.code,
+    statut: c.statut,
+    typeNom: c.demande.typeNom,
+    mode: c.demande.mode,
+    couleur: c.demande.typeBooster.couleur,
+    illustration: c.demande.typeBooster.illustration,
+    resultat: c.statut === "OUVERT" ? versResultat(c) : null,
+  };
+}
+
+/** Vrai si le code existe et n'est pas annulé (saisie du champ « J'ai un code »). */
+export async function codeUtilisable(code: string) {
+  const c = await prisma.codeBooster.findUnique({ where: { code }, select: { statut: true } });
+  return Boolean(c && c.statut !== "ANNULE");
+}
+
+/**
+ * Ouvre un booster : tirage à l'ouverture, stock baissé pour un booster normal. Une seule
+ * ouverture par code : un code déjà ouvert renvoie son résultat, sans nouveau tirage.
+ */
+export async function ouvrirBooster(code: string): Promise<ResultatOuverture> {
+  const instant = await maintenant();
+  const resultat = await enTransaction(async (tx) => {
+    await verrouReserve(tx);
+    await tx.$queryRaw`SELECT id FROM "CodeBooster" WHERE code = ${code} FOR UPDATE`;
+    const c = await tx.codeBooster.findUnique({
+      where: { code },
+      include: {
+        ...AVEC_CARTE,
+        demande: { include: { typeBooster: { include: { chances: true } } } },
+      },
+    });
+    if (!c || c.statut === "ANNULE") throw new ErreurMetier("Ce code n’est pas valide.");
+    if (c.statut === "OUVERT") return versResultat(c);
+
+    const cartes = await lireCartesBoosters(tx);
+    const tirage = tirerCarte(c.mode, c.demande.typeBooster.chances, cartes, randomInt);
+    const rarete = await tx.rarete.findUniqueOrThrow({ where: { id: tirage.rareteId } });
+    if (c.mode === "NORMAL") {
+      await tx.$queryRaw`SELECT id FROM "Carte" WHERE id = ${tirage.carte.id} FOR UPDATE`;
+      // La contrainte « stock ≥ 0 » protège d'un exemplaire vendu entre-temps.
+      await tx.carte.update({
+        where: { id: tirage.carte.id },
+        data: { stock: { decrement: 1 } },
+      });
+    }
+    const ouvert = await tx.codeBooster.update({
+      where: { id: c.id },
+      data: {
+        statut: "OUVERT",
+        ouvertLe: instant,
+        carteId: tirage.carte.id,
+        carteNom: tirage.carte.nom,
+        rareteNom: rarete.nom,
+        intensite: rarete.intensite,
+      },
+      include: AVEC_CARTE,
+    });
+    // Ouverture publique : ni nom ni téléphone du client au journal.
+    await journaliser(tx, {
+      compteId: null,
+      action: "booster.ouvrir",
+      cible: `CodeBooster:${formaterCode(c.code)}`,
+      details: {
+        type: c.demande.typeNom,
+        carte: tirage.carte.nom,
+        rarete: rarete.nom,
+        poids: tirage.poidsAppliques.map((p) => `${p.rareteId}:${p.poids}`).join(" "),
+      },
+    });
+    return versResultat(ouvert);
+  });
+  revaliderBoosters();
+  return resultat;
+}
+
+// ── Panel : ouvertures et remise ────────────────────────────────────────────
+
+export async function lireOuvertures(aRemettre: boolean) {
+  await connection();
+  const [codes, compteurs] = await Promise.all([
+    prisma.codeBooster.findMany({
+      where: { statut: "OUVERT", remiseLe: aRemettre ? null : { not: null } },
+      orderBy: aRemettre ? { ouvertLe: "asc" } : { remiseLe: "desc" },
+      take: 200,
+      include: {
+        demande: {
+          select: { numero: true, prenom: true, nom: true, telephone: true, typeNom: true },
+        },
+        carte: { select: { id: true, photo: true, rarete: { select: { couleur: true } } } },
+        remisePar: { select: { nomRp: true, nomAffiche: true, pseudo: true, discordId: true } },
+      },
+    }),
+    Promise.all([
+      prisma.codeBooster.count({ where: { statut: "OUVERT", remiseLe: null } }),
+      prisma.codeBooster.count({ where: { statut: "OUVERT", remiseLe: { not: null } } }),
+    ]),
+  ]);
+  return { codes, aRemettre: compteurs[0], remises: compteurs[1] };
+}
+
+export async function remettreCarteBooster(acteur: CompteConnecte, codeId: string) {
+  const instant = await maintenant();
+  await enTransaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "CodeBooster" WHERE id = ${codeId} FOR UPDATE`;
+    const c = await tx.codeBooster.findUnique({ where: { id: codeId } });
+    if (!c || c.statut !== "OUVERT") throw new ErreurMetier("Booster introuvable ou non ouvert.");
+    if (c.remiseLe) throw new ErreurMetier("Cette carte a déjà été remise.");
+    await tx.codeBooster.update({
+      where: { id: codeId },
+      data: { remiseLe: instant, remiseParId: acteur.id },
+    });
+    await journaliser(tx, {
+      compteId: acteur.id,
+      action: "booster.remise",
+      cible: `CodeBooster:${formaterCode(c.code)}`,
+      details: { carte: c.carteNom },
     });
   });
   revaliderBoosters();

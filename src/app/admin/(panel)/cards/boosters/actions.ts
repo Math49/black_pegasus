@@ -17,6 +17,7 @@ import {
   supprimerRarete,
   supprimerTypeBooster,
   refuserDemandeBooster,
+  remettreCarteBooster,
   validerDemandeBooster,
 } from "@/services/boosters";
 
@@ -169,5 +170,11 @@ export async function actionRefuserDemandeBooster(cible: unknown, motif: unknown
 export async function actionAnnulerCodeBooster(cible: unknown) {
   return executer(async () =>
     annulerCodeBooster(await exigerRole("booster.annulerCode"), id.parse(cible)),
+  );
+}
+
+export async function actionRemettreCarteBooster(cible: unknown) {
+  return executer(async () =>
+    remettreCarteBooster(await exigerRole("booster.traiter"), id.parse(cible)),
   );
 }

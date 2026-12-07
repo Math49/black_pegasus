@@ -20,7 +20,7 @@ import { maintenant } from "@/lib/horloge";
 import { prisma } from "@/lib/prisma";
 import { enTransaction, type Tx } from "@/lib/transaction";
 import { journaliser } from "./audit";
-import { verifierReserveTx } from "./boosters";
+import { verifierReserveTx, verrouReserve } from "./boosters";
 import { ouvrirEnchereTx } from "./encheres";
 import { inscrireMouvement, lireRegles } from "./mouvements";
 import { enregistrerFichier, supprimerFichier } from "./stockage";
@@ -216,7 +216,8 @@ export async function enregistrerCarte(
         if (enchere) await ouvrirEnchereTx(tx, acteur, cree.id, enchere, instant);
         return { details: { nom: cree.nom, stock: cree.stock }, valeur: undefined };
       }
-      // Verrou : une vente simultanée ne peut pas croiser une correction du stock.
+      // Verrous : réserve des boosters, puis la carte (une vente ne croise pas une correction).
+      await verrouReserve(tx);
       await tx.$queryRaw`SELECT id FROM "Carte" WHERE id = ${id} FOR UPDATE`;
       const avant = await tx.carte.findFirst({ where: { id, supprimeLe: null } });
       if (!avant) throw new ErreurMetier("Carte introuvable.");
@@ -303,6 +304,7 @@ export function deplacerCarte(acteur: CompteConnecte, carteId: string, categorie
 /** Ajustement rapide du stock (+ / −), journalisé comme une correction. */
 export function ajusterStockCarte(acteur: CompteConnecte, carteId: string, delta: number) {
   return ecrire(acteur, "cards.stock", `Carte:${carteId}`, async (tx) => {
+    await verrouReserve(tx);
     await tx.$queryRaw`SELECT id FROM "Carte" WHERE id = ${carteId} FOR UPDATE`;
     const c = await tx.carte.findFirst({ where: { id: carteId, supprimeLe: null } });
     if (!c) throw new ErreurMetier("Carte introuvable.");
@@ -348,6 +350,8 @@ export async function vendreTx(
   instant: Date,
   options: { prixImposes?: ReadonlyMap<string, number>; enchereId?: string } = {},
 ) {
+  // Verrou de la réserve des boosters d'abord, puis les cartes (même ordre que l'ouverture).
+  await verrouReserve(tx);
   // Deux ventes simultanées du dernier exemplaire s'excluent ; ordre fixe contre l'interblocage.
   const ids = [...new Set(d.lignes.map((l) => l.carteId))].sort();
   await tx.$queryRaw`SELECT id FROM "Carte" WHERE id = ANY(${ids}) ORDER BY id FOR UPDATE`;
