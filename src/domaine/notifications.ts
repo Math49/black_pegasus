@@ -4,7 +4,7 @@ import { minutesDepassement, estEnRetard } from "./retard";
 
 export type Notification = {
   cle: string;
-  type: "retard" | "semaine" | "justificatif" | "formation" | "enchere";
+  type: "retard" | "semaine" | "justificatif" | "formation" | "enchere" | "booster";
   message: string;
   href: string;
 };
@@ -30,6 +30,10 @@ export function notificationsPanel(p: {
   encheresAConclure?: readonly { id: string; carte: string }[];
   /** Offres reçues sur les dernières 24 heures. */
   offresRecentes?: number;
+  /** Demandes de boosters en attente de validation. */
+  demandesBoosters?: number;
+  /** Boosters ouverts dont la carte n'est pas encore remise. */
+  boostersARemettre?: number;
 }): Notification[] {
   const notifications: Notification[] = p.contratsEnCours
     .filter((c) => estEnRetard(c.finPrevue, p.maintenant))
@@ -84,6 +88,22 @@ export function notificationsPanel(p: {
       type: "enchere",
       message: `${offres} nouvelle${offres > 1 ? "s" : ""} offre${offres > 1 ? "s" : ""} d’enchère (24 h)`,
       href: "/admin/cards",
+    });
+  const boosters = p.demandesBoosters ?? 0;
+  if (boosters > 0)
+    notifications.push({
+      cle: "boosters",
+      type: "booster",
+      message: `${boosters} demande${boosters > 1 ? "s" : ""} de boosters à traiter`,
+      href: "/admin/cards/boosters",
+    });
+  const aRemettre = p.boostersARemettre ?? 0;
+  if (aRemettre > 0)
+    notifications.push({
+      cle: "boosters-remise",
+      type: "booster",
+      message: `${aRemettre} carte${aRemettre > 1 ? "s" : ""} de booster à remettre`,
+      href: "/admin/cards/boosters/ouvertures",
     });
   return notifications;
 }

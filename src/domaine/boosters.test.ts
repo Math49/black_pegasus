@@ -243,7 +243,7 @@ describe("demandes", () => {
     expect(estCouleur("violet")).toBe(true);
     expect(estCouleur("rouge")).toBe(false);
     expect(jetonCouleur("vert")).toBe("var(--bp-filiale-formation)");
-    expect(jetonCouleur("inconnue")).toBe("var(--bp-gold-2)");
+    expect(jetonCouleur("inconnue")).toBe("var(--bp-or-charte)");
   });
 
   it("permissions : réglages administrateur, traitement équipe, FISC exclu", () => {

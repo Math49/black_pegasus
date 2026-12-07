@@ -109,6 +109,7 @@ export async function BarreLaterale() {
       href: "/admin/cards/boosters",
       libelle: "Boosters",
       icone: "cadeau",
+      compteur: d.demandesBoosters || undefined,
       visible: peut(r, "booster.traiter"),
     },
     {

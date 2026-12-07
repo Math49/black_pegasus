@@ -34,7 +34,10 @@ export function NavSite({
                 { href: "/formation#permis", libelle: "Nos licences" },
                 { href: "/formation#contact", libelle: "Contact" },
               ]
-            : [{ href: "/cards#catalogue", libelle: "Catalogue" }]),
+            : [
+                { href: "/cards#catalogue", libelle: "Catalogue" },
+                { href: "/cards/boosters", libelle: "Boosters" },
+              ]),
       ]
     : [
         { href: "/", libelle: "Accueil" },

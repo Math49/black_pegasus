@@ -30,6 +30,7 @@ import { enregistrerFichier, supprimerFichier } from "./stockage";
 const AVEC_LIENS = {
   contrat: { select: { id: true, numero: true, clientNom: true, statut: true } },
   venteCarte: { select: { numero: true, clientNom: true } },
+  demandeBooster: { select: { numero: true, prenom: true, nom: true } },
   saisiPar: {
     select: { nomRp: true, nomAffiche: true, pseudo: true, discordId: true, avatarUrl: true },
   },

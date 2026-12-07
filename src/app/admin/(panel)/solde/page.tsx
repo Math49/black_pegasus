@@ -118,8 +118,12 @@ async function Contenu({
     filtrerHistorique(
       filtrerParFiliale(historique, filtreFiliale).map((m) => ({
         ...m,
-        contratNumero: m.contrat?.numero ?? m.venteCarte?.numero,
-        clientNom: m.contrat?.clientNom ?? m.venteCarte?.clientNom,
+        contratNumero:
+          m.contrat?.numero ?? m.venteCarte?.numero ?? m.demandeBooster?.numero ?? undefined,
+        clientNom:
+          m.contrat?.clientNom ??
+          m.venteCarte?.clientNom ??
+          (m.demandeBooster ? `${m.demandeBooster.prenom} ${m.demandeBooster.nom}` : undefined),
         saisiPar: nomCompte(m.saisiPar),
         compte: m.saisiPar,
       })),
@@ -154,7 +158,9 @@ async function Contenu({
           }
         : m.venteCarte
           ? { numero: m.venteCarte.numero, href: `/admin/cards/ventes?q=${m.venteCarte.numero}` }
-          : null,
+          : m.demandeBooster?.numero
+            ? { numero: m.demandeBooster.numero, href: "/admin/cards/boosters?statut=validee" }
+            : null,
       saisiPar: { nom: nomCompte(m.compte), avatarUrl: m.compte.avatarUrl },
       justificatif:
         m.justificatif || m.justificatifNumero

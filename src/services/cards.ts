@@ -20,6 +20,7 @@ import { maintenant } from "@/lib/horloge";
 import { prisma } from "@/lib/prisma";
 import { enTransaction, type Tx } from "@/lib/transaction";
 import { journaliser } from "./audit";
+import { verifierReserveTx } from "./boosters";
 import { ouvrirEnchereTx } from "./encheres";
 import { inscrireMouvement, lireRegles } from "./mouvements";
 import { enregistrerFichier, supprimerFichier } from "./stockage";
@@ -234,6 +235,7 @@ export async function enregistrerCarte(
           cible: `Carte:${id}`,
           details: { carte: donnees.nom, avant: avant.stock, apres: donnees.stock },
         });
+      await verifierReserveTx(tx);
       return { details: { nom: donnees.nom, stock: donnees.stock }, valeur: undefined };
     });
   } catch (e) {
@@ -306,6 +308,7 @@ export function ajusterStockCarte(acteur: CompteConnecte, carteId: string, delta
     if (!c) throw new ErreurMetier("Carte introuvable.");
     const stock = ajusterStock(c.stock, delta);
     await tx.carte.update({ where: { id: carteId }, data: { stock } });
+    await verifierReserveTx(tx);
     return { details: { carte: c.nom, avant: c.stock, apres: stock }, valeur: stock };
   });
 }
@@ -317,6 +320,7 @@ export async function supprimerCarte(acteur: CompteConnecte, id: string) {
     const c = await tx.carte.findFirst({ where: { id, supprimeLe: null } });
     if (!c) throw new ErreurMetier("Carte introuvable.");
     await tx.carte.update({ where: { id }, data: { supprimeLe: instant, visible: false } });
+    await verifierReserveTx(tx);
     return { details: { nom: c.nom }, valeur: undefined };
   });
 }
@@ -423,6 +427,8 @@ export async function vendreTx(
       ...(options.enchereId && { enchere: options.enchereId }),
     },
   });
+  // Les exemplaires réservés par des boosters non ouverts ne se vendent pas.
+  await verifierReserveTx(tx);
   return cree;
 }
 

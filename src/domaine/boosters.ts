@@ -24,7 +24,7 @@ export const LIBELLES_INTENSITE: Record<IntensiteRarete, string> = {
  * dur). Le rouge est exclu, réservé aux alertes.
  */
 export const COULEURS = {
-  or: { libelle: "Or", jeton: "var(--bp-gold-2)" },
+  or: { libelle: "Or", jeton: "var(--bp-or-charte)" },
   argent: { libelle: "Argent", jeton: "var(--bp-silver-1)" },
   bleu: { libelle: "Bleu horizon", jeton: "var(--bp-filiale-location)" },
   vert: { libelle: "Vert brevet", jeton: "var(--bp-filiale-formation)" },

@@ -8,6 +8,7 @@ import { exigerRole } from "@/lib/garde";
 import { exigerQuotaEnvoi } from "@/lib/limites";
 import { executer } from "@/lib/resultat";
 import {
+  annulerCodeBooster,
   attribuerRarete,
   enregistrerRarete,
   enregistrerTypeBooster,
@@ -15,6 +16,8 @@ import {
   ordonnerTypesBooster,
   supprimerRarete,
   supprimerTypeBooster,
+  refuserDemandeBooster,
+  validerDemandeBooster,
 } from "@/services/boosters";
 
 // Réglages des boosters (CONCEPTION-BOOSTERS § 5) : administrateurs seulement (D12).
@@ -137,5 +140,34 @@ export async function actionSupprimerTypeBooster(cible: unknown) {
 export async function actionOrdonnerTypesBooster(ids: unknown) {
   return executer(async () =>
     ordonnerTypesBooster(await exigerRole("booster.regler"), listeIds.parse(ids)),
+  );
+}
+
+// ── Demandes (administrateurs et gestionnaires) ─────────────────────────────
+
+export async function actionValiderDemandeBooster(cible: unknown) {
+  return executer(async () =>
+    validerDemandeBooster(await exigerRole("booster.traiter"), id.parse(cible)),
+  );
+}
+
+export async function actionRefuserDemandeBooster(cible: unknown, motif: unknown) {
+  return executer(async () =>
+    refuserDemandeBooster(
+      await exigerRole("booster.traiter"),
+      id.parse(cible),
+      z
+        .string()
+        .trim()
+        .max(200, "Motif : 200 caractères maximum.")
+        .transform((m) => m || null)
+        .parse(motif ?? ""),
+    ),
+  );
+}
+
+export async function actionAnnulerCodeBooster(cible: unknown) {
+  return executer(async () =>
+    annulerCodeBooster(await exigerRole("booster.annulerCode"), id.parse(cible)),
   );
 }

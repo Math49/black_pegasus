@@ -50,3 +50,31 @@ export function exigerQuotaEnvoi(compteId: string) {
     );
   }
 }
+
+// Boosters (CONCEPTION-BOOSTERS § 4) : objet global distinct, pour qu'un rechargement à chaud
+// n'en dépende pas de la forme des limiteurs déjà créés.
+const globalBoosters = globalThis as unknown as {
+  limitesBoosters?: Record<"demande" | "code", ReturnType<typeof creerLimiteur>>;
+};
+const limitesBoosters = (globalBoosters.limitesBoosters ??= {
+  /** Demandes d'achat publiques : 5 par tranche de 10 minutes et par adresse. */
+  demande: creerLimiteur({ limite: 5, fenetreMs: 10 * 60_000 }),
+  /** Saisies de code : 10 par tranche de 10 minutes et par adresse (anti-devinette). */
+  code: creerLimiteur({ limite: 10, fenetreMs: 10 * 60_000 }),
+});
+
+export async function exigerQuotaDemandeBooster() {
+  const r = limitesBoosters.demande.essayer(adresseClient(await headers()));
+  if (!r.autorise)
+    throw new ErreurMetier(
+      `Trop de demandes envoyées : réessayez dans ${Math.ceil(r.reessayerDansS / 60)} min.`,
+    );
+}
+
+export async function exigerQuotaCodeBooster() {
+  const r = limitesBoosters.code.essayer(adresseClient(await headers()));
+  if (!r.autorise)
+    throw new ErreurMetier(
+      `Trop d’essais de code : réessayez dans ${Math.ceil(r.reessayerDansS / 60)} min.`,
+    );
+}

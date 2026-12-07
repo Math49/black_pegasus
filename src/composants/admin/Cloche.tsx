@@ -11,6 +11,7 @@ const ICONES: Record<Notification["type"], NomIcone> = {
   justificatif: "trombone",
   formation: "diplome",
   enchere: "etiquette",
+  booster: "cadeau",
 };
 
 /** Cloche de l'en-tête (CONCEPTION § 9.3) : liste déroulante des alertes. */

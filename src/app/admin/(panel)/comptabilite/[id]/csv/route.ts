@@ -29,7 +29,12 @@ export async function GET(_requete: Request, { params }: { params: Promise<{ id:
       categorie: m.categorieMouvement.nom,
       filiale: libelleFiliale(m.filiale),
       libelle: m.motif,
-      piece: m.justificatifNumero ?? m.contrat?.numero ?? m.venteCarte?.numero ?? "",
+      piece:
+        m.justificatifNumero ??
+        m.contrat?.numero ??
+        m.venteCarte?.numero ??
+        m.demandeBooster?.numero ??
+        "",
       sens: m.sens,
       categorieCode: m.categorie,
       montant: m.montant,

@@ -74,6 +74,35 @@ describe("notificationsPanel", () => {
     ).toBe("1 nouvelle offre d’enchère (24 h)");
   });
 
+  it("boosters : demandes à traiter et cartes à remettre", () => {
+    const base = {
+      contratsEnCours: [],
+      semainePrecedenteOuverte: null,
+      depensesSansJustificatif: [],
+      maintenant: h("2026-10-24T21:40"),
+      fuseau: PARIS,
+    };
+    expect(notificationsPanel({ ...base, demandesBoosters: 2, boostersARemettre: 1 })).toEqual([
+      {
+        cle: "boosters",
+        type: "booster",
+        message: "2 demandes de boosters à traiter",
+        href: "/admin/cards/boosters",
+      },
+      {
+        cle: "boosters-remise",
+        type: "booster",
+        message: "1 carte de booster à remettre",
+        href: "/admin/cards/boosters/ouvertures",
+      },
+    ]);
+    expect(
+      notificationsPanel({ ...base, demandesBoosters: 1, boostersARemettre: 3 }).map(
+        (n) => n.message,
+      ),
+    ).toEqual(["1 demande de boosters à traiter", "3 cartes de booster à remettre"]);
+  });
+
   const contrats = [
     { numero: "CTR-2026-0038", clientNom: "Kenji Mori", finPrevue: h("2026-10-24T22:00") },
     { numero: "CTR-2026-0041", clientNom: "Marisol Vega", finPrevue: h("2026-10-24T20:30") },

@@ -25,6 +25,7 @@ const MOUVEMENTS = {
   include: {
     contrat: { select: { id: true, numero: true, clientNom: true, statut: true } },
     venteCarte: { select: { numero: true, clientNom: true } },
+    demandeBooster: { select: { numero: true, prenom: true, nom: true } },
     annulePar: { select: { numero: true } },
     annuleMouvement: { select: { numero: true } },
     categorieMouvement: { select: { nom: true, justificatifObligatoire: true } },

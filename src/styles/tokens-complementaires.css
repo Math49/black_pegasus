@@ -6,6 +6,9 @@
   --bp-filiale-location: #6cb4e4;
   --bp-filiale-formation: #5cc08f;
   --bp-filiale-cards: #b48cf0;
+  /* Or de la charte, résolu ici : il ne suit pas l'accent d'une section de filiale
+     (sachets de boosters « Or », raretés). */
+  --bp-or-charte: var(--bp-gold-2);
   --bp-accent: var(--bp-gold-2);
   --bp-accent-texte: var(--bp-gold-text);
   --bp-accent-icone: var(--bp-gold-icon);

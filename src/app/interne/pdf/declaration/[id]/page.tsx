@@ -471,7 +471,9 @@ async function Declaration({
                           ? pieceAbregee(m.contrat.numero)
                           : m.venteCarte
                             ? pieceAbregee(m.venteCarte.numero)
-                            : "—")}
+                            : m.demandeBooster?.numero
+                              ? pieceAbregee(m.demandeBooster.numero)
+                              : "—")}
                     </span>
                     <span className="pdf-d font-bold">{cellule("recette")}</span>
                     <span className="pdf-d font-bold">{cellule("depense")}</span>

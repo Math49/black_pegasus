@@ -1396,7 +1396,7 @@
 /* ── Sachet de booster (CONCEPTION-BOOSTERS D7) : jetons uniquement, --sachet = couleur du type ── */
 @layer components {
   .bp-sachet {
-    --sachet: var(--bp-gold-2);
+    --sachet: var(--bp-or-charte);
     --reflet-x: 50%;
     --reflet-y: 30%;
     position: relative;
@@ -1422,9 +1422,9 @@
   }
   .bp-sachet--legendaire {
     box-shadow:
-      inset 0 0 0 2px var(--bp-gold-2),
+      inset 0 0 0 2px var(--bp-or-charte),
       inset 0 0 0 4px color-mix(in srgb, var(--bp-black) 60%, transparent),
-      0 30px 70px -20px var(--bp-or-55);
+      0 30px 70px -20px color-mix(in srgb, var(--bp-or-charte) 55%, transparent);
   }
   /* Bords thermosoudés en dents de scie */
   .bp-sachet__sertissage {
@@ -1504,8 +1504,8 @@
     display: none;
   }
   .bp-sachet--legendaire .bp-sachet__mention {
-    color: var(--bp-gold-text);
-    box-shadow: inset 0 0 0 1px var(--bp-or-55);
+    color: var(--bp-or-charte);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bp-or-charte) 55%, transparent);
   }
   /* Feuille froissée et reflet (le reflet suit --reflet-x / --reflet-y) */
   .bp-sachet__froisse,

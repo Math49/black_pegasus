@@ -1,18 +1,29 @@
 import "server-only";
+import { randomInt } from "node:crypto";
+import { TZDate } from "@date-fns/tz";
 import { connection } from "next/server";
 import { revalidatePath } from "next/cache";
 import {
   carteEligible,
   disponibilite,
   estCouleur,
+  formaterCode,
+  genererCode,
+  montantDemande,
+  motifVenteBoosters,
+  quantiteMaxDemande,
   verifierChances,
+  verifierQuantite,
   verifierReserveBoosters,
   type CarteBooster,
+  type DemandeBoosterSaisie,
   type Chance,
   type IntensiteRarete,
   type ModeBooster,
 } from "@/domaine/boosters";
 import { verifierNouvelOrdre } from "@/domaine/cards";
+import { preparerContrePassation } from "@/domaine/comptabilite";
+import { cleCompteurBoosters, numeroDemandeBooster } from "@/domaine/numerotation";
 import { ErreurMetier } from "@/domaine/types";
 import type { ImageEnvoyee } from "@/lib/fichiers";
 import type { CompteConnecte } from "@/lib/garde";
@@ -20,6 +31,7 @@ import { maintenant } from "@/lib/horloge";
 import { prisma } from "@/lib/prisma";
 import { enTransaction, type Tx } from "@/lib/transaction";
 import { journaliser } from "./audit";
+import { inscrireMouvement, lireRegles } from "./mouvements";
 import { enregistrerFichier, supprimerFichier } from "./stockage";
 
 // Boosters de Black Pégasus Cards (docs/CONCEPTION-BOOSTERS.md) : réglages, réserve de stock.
@@ -69,6 +81,12 @@ export async function lireCartesBoosters(db: Lecteur): Promise<
   }));
 }
 
+/**
+ * Verrou de la réserve de stock des boosters, tenu jusqu'à la fin de la transaction : les
+ * validations, ouvertures, ventes et corrections de stock s'enchaînent sans se croiser.
+ */
+export const verrouReserve = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(4247)`;
+
 /** Codes de boosters normaux validés et non ouverts : chacun réserve un exemplaire (D4). */
 export const codesReserves = (db: Pick<Tx, "codeBooster">) =>
   db.codeBooster.count({ where: { statut: "A_OUVRIR", mode: "NORMAL" } });
@@ -79,6 +97,7 @@ export const codesReserves = (db: Pick<Tx, "codeBooster">) =>
  * échoue si les codes non ouverts ne sont plus couverts.
  */
 export async function verifierReserveTx(tx: Tx) {
+  await verrouReserve(tx);
   const reserves = await codesReserves(tx);
   if (reserves === 0) return;
   const cartes = await lireCartesBoosters(tx);
@@ -331,4 +350,299 @@ export function ordonnerTypesBooster(acteur: CompteConnecte, ids: readonly strin
       await tx.typeBooster.update({ where: { id }, data: { ordre: i + 1 } });
     return { details: { types: ids.length }, valeur: undefined };
   });
+}
+
+// ── Site public : boosters proposés ─────────────────────────────────────────
+
+/** Types visibles, avec leur disponibilité et la quantité maximale d'une demande. */
+export async function lireBoostersPublics() {
+  await connection();
+  const [types, cartes, reserves] = await Promise.all([
+    prisma.typeBooster.findMany({
+      where: { visible: true, supprimeLe: null },
+      orderBy: [{ ordre: "asc" }, { nom: "asc" }],
+      select: {
+        id: true,
+        nom: true,
+        description: true,
+        prix: true,
+        mode: true,
+        couleur: true,
+        illustration: true,
+        quantiteMaxParDemande: true,
+      },
+    }),
+    lireCartesBoosters(prisma),
+    codesReserves(prisma),
+  ]);
+  // Aucune rareté ni chance n'est exposée au public (D3).
+  return types.map((t) => {
+    const d = disponibilite(t.mode, cartes, t.mode === "NORMAL" ? reserves : 0);
+    return { ...t, disponibilite: d, quantiteMax: quantiteMaxDemande(t.quantiteMaxParDemande, d) };
+  });
+}
+
+/** Demande publique : revérifie la visibilité, la disponibilité et la quantité au dépôt. */
+export async function recevoirDemandeBooster(d: DemandeBoosterSaisie) {
+  const instant = await maintenant();
+  await enTransaction(async (tx) => {
+    const cards = await tx.filiale.findUnique({ where: { code: "BPC" } });
+    if (!cards?.visible) throw new ErreurMetier("Les boosters sont indisponibles pour le moment.");
+    const type = await tx.typeBooster.findFirst({
+      where: { id: d.typeBoosterId, visible: true, supprimeLe: null },
+    });
+    if (!type) throw new ErreurMetier("Ce booster n’est plus proposé.");
+    const dispo = disponibilite(
+      type.mode,
+      await lireCartesBoosters(tx),
+      type.mode === "NORMAL" ? await codesReserves(tx) : 0,
+    );
+    verifierQuantite(d.quantite, quantiteMaxDemande(type.quantiteMaxParDemande, dispo));
+    const demande = await tx.demandeBooster.create({
+      data: {
+        typeBoosterId: type.id,
+        typeNom: type.nom,
+        mode: type.mode,
+        prixUnitaire: type.prix,
+        quantite: d.quantite,
+        montant: montantDemande(type.prix, d.quantite),
+        prenom: d.prenom,
+        nom: d.nom,
+        telephone: d.telephone,
+        creeLe: instant,
+      },
+    });
+    // Le journal public ne recopie ni le nom ni le téléphone.
+    await journaliser(tx, {
+      compteId: null,
+      action: "booster.demande",
+      cible: `DemandeBooster:${demande.id}`,
+      details: { type: type.nom, quantite: d.quantite },
+    });
+  });
+  revaliderBoosters();
+}
+
+// ── Panel : demandes ────────────────────────────────────────────────────────
+
+export type StatutFiltreDemandes = "NOUVELLE" | "VALIDEE" | "REFUSEE";
+
+export async function lireDemandesBoosters(statut: StatutFiltreDemandes) {
+  await connection();
+  const [demandes, compteurs] = await Promise.all([
+    prisma.demandeBooster.findMany({
+      where: { statut },
+      orderBy: statut === "NOUVELLE" ? { creeLe: "asc" } : { traiteeLe: "desc" },
+      take: 200,
+      include: {
+        traiteePar: { select: { nomRp: true, nomAffiche: true, pseudo: true, discordId: true } },
+        codes: { orderBy: { id: "asc" } },
+        mouvements: { select: { semaine: { select: { statut: true } }, annulePar: true } },
+      },
+    }),
+    prisma.demandeBooster.groupBy({ by: ["statut"], _count: true }),
+  ]);
+  return {
+    demandes,
+    compteurs: Object.fromEntries(compteurs.map((c) => [c.statut, c._count])) as Partial<
+      Record<StatutFiltreDemandes, number>
+    >,
+  };
+}
+
+/** Recette de la demande encore active (ni contre-passée, ni contre-passation). */
+const recetteActive = (tx: Tx, demandeId: string) =>
+  tx.mouvement.findFirst({
+    where: { demandeBoosterId: demandeId, annuleMouvementId: null, annulePar: null },
+    include: { semaine: true },
+  });
+
+/** Code inédit (la collision est improbable, mais vérifiée). */
+async function nouveauCode(tx: Tx, dejaTires: Set<string>) {
+  for (;;) {
+    const code = genererCode(randomInt);
+    if (!dejaTires.has(code) && !(await tx.codeBooster.findUnique({ where: { code } }))) {
+      dejaTires.add(code);
+      return code;
+    }
+  }
+}
+
+/**
+ * Validation (le client a payé en jeu) : contrôle de disponibilité, n° BPB, recette au
+ * registre, un code par booster (D4, D5, D13).
+ */
+export async function validerDemandeBooster(acteur: CompteConnecte, id: string) {
+  const instant = await maintenant();
+  const numero = await enTransaction(async (tx) => {
+    await verrouReserve(tx);
+    await tx.$queryRaw`SELECT id FROM "DemandeBooster" WHERE id = ${id} FOR UPDATE`;
+    const d = await tx.demandeBooster.findUnique({ where: { id } });
+    if (!d) throw new ErreurMetier("Demande introuvable.");
+    if (d.statut !== "NOUVELLE") throw new ErreurMetier("Cette demande a déjà été traitée.");
+    const type = await tx.typeBooster.findUnique({ where: { id: d.typeBoosterId } });
+    if (!type) throw new ErreurMetier("Type de booster introuvable.");
+    // La disponibilité se mesure maintenant, pas au dépôt de la demande.
+    const dispo = disponibilite(
+      d.mode,
+      await lireCartesBoosters(tx),
+      d.mode === "NORMAL" ? await codesReserves(tx) : 0,
+    );
+    if (!dispo.achetable)
+      throw new ErreurMetier("Ce booster est épuisé : refusez la demande ou ajoutez du stock.");
+    if (dispo.restant !== null && d.quantite > dispo.restant)
+      throw new ErreurMetier(
+        `Seulement ${dispo.restant} booster${dispo.restant > 1 ? "s" : ""} disponible${dispo.restant > 1 ? "s" : ""} : refusez la demande ou ajoutez du stock.`,
+      );
+
+    const regles = await lireRegles(tx);
+    const annee = new TZDate(instant.getTime(), regles.fuseau).getFullYear();
+    const compteur = await tx.compteur.upsert({
+      where: { cle: cleCompteurBoosters(annee) },
+      create: { cle: cleCompteurBoosters(annee), valeur: 1 },
+      update: { valeur: { increment: 1 } },
+    });
+    const numero = numeroDemandeBooster(annee, compteur.valeur);
+    const tires = new Set<string>();
+    const codes: string[] = [];
+    for (let i = 0; i < d.quantite; i++) codes.push(await nouveauCode(tx, tires));
+    await tx.demandeBooster.update({
+      where: { id },
+      data: {
+        numero,
+        statut: "VALIDEE",
+        traiteeLe: instant,
+        traiteeParId: acteur.id,
+        codes: { create: codes.map((code) => ({ code, mode: d.mode })) },
+      },
+    });
+    const mouvement = await inscrireMouvement(
+      tx,
+      {
+        date: instant,
+        sens: "ENTREE",
+        categorie: "VENTE_BOOSTERS",
+        montant: d.montant,
+        motif: motifVenteBoosters({
+          quantite: d.quantite,
+          typeNom: d.typeNom,
+          prenom: d.prenom,
+          nom: d.nom,
+        }),
+        automatique: true,
+        filiale: "BPC",
+        saisiParId: acteur.id,
+      },
+      regles.fuseau,
+    );
+    await tx.mouvement.update({ where: { id: mouvement.id }, data: { demandeBoosterId: id } });
+    await journaliser(tx, {
+      compteId: acteur.id,
+      action: "booster.valider",
+      cible: `DemandeBooster:${numero}`,
+      details: { type: d.typeNom, quantite: d.quantite, montant: d.montant },
+    });
+    return numero;
+  });
+  revaliderBoosters();
+  return { numero };
+}
+
+export async function refuserDemandeBooster(
+  acteur: CompteConnecte,
+  id: string,
+  motif: string | null,
+) {
+  const instant = await maintenant();
+  await enTransaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "DemandeBooster" WHERE id = ${id} FOR UPDATE`;
+    const d = await tx.demandeBooster.findUnique({ where: { id } });
+    if (!d) throw new ErreurMetier("Demande introuvable.");
+    if (d.statut !== "NOUVELLE") throw new ErreurMetier("Cette demande a déjà été traitée.");
+    await tx.demandeBooster.update({
+      where: { id },
+      data: { statut: "REFUSEE", motifRefus: motif, traiteeLe: instant, traiteeParId: acteur.id },
+    });
+    await journaliser(tx, {
+      compteId: acteur.id,
+      action: "booster.refuser",
+      cible: `DemandeBooster:${id}`,
+      details: { type: d.typeNom, quantite: d.quantite, motif },
+    });
+  });
+  revaliderBoosters();
+}
+
+/**
+ * Annulation d'un code non ouvert (administrateur) : la recette de la demande est
+ * contre-passée puis réinscrite pour les codes restants, ce qui rembourse exactement un
+ * booster. Refusée si la recette appartient à une semaine clôturée.
+ */
+export async function annulerCodeBooster(acteur: CompteConnecte, codeId: string) {
+  const instant = await maintenant();
+  await enTransaction(async (tx) => {
+    await verrouReserve(tx);
+    await tx.$queryRaw`SELECT id FROM "CodeBooster" WHERE id = ${codeId} FOR UPDATE`;
+    const code = await tx.codeBooster.findUnique({
+      where: { id: codeId },
+      include: { demande: { include: { codes: true } } },
+    });
+    if (!code) throw new ErreurMetier("Code introuvable.");
+    if (code.statut === "OUVERT") throw new ErreurMetier("Ce booster a déjà été ouvert.");
+    if (code.statut === "ANNULE") throw new ErreurMetier("Ce code est déjà annulé.");
+    const d = code.demande;
+    const recette = await recetteActive(tx, d.id);
+    if (!recette) throw new ErreurMetier("Recette de la demande introuvable.");
+    if (recette.semaine.statut === "CLOTUREE")
+      throw new ErreurMetier(
+        "La recette appartient à une semaine clôturée : remboursez par un mouvement au solde.",
+      );
+    const regles = await lireRegles(tx);
+    const inverse = await inscrireMouvement(
+      tx,
+      {
+        ...preparerContrePassation(recette, false),
+        date: instant,
+        automatique: true,
+        filiale: recette.filiale,
+        saisiParId: acteur.id,
+      },
+      regles.fuseau,
+    );
+    await tx.mouvement.update({ where: { id: inverse.id }, data: { demandeBoosterId: d.id } });
+    const restants = d.codes.filter((c) => c.id !== codeId && c.statut !== "ANNULE").length;
+    if (restants > 0) {
+      const nouvelle = await inscrireMouvement(
+        tx,
+        {
+          date: instant,
+          sens: "ENTREE",
+          categorie: "VENTE_BOOSTERS",
+          montant: montantDemande(d.prixUnitaire, restants),
+          motif: `${motifVenteBoosters({
+            quantite: restants,
+            typeNom: d.typeNom,
+            prenom: d.prenom,
+            nom: d.nom,
+          })} · après annulation d’un code`,
+          automatique: true,
+          filiale: "BPC",
+          saisiParId: acteur.id,
+        },
+        regles.fuseau,
+      );
+      await tx.mouvement.update({ where: { id: nouvelle.id }, data: { demandeBoosterId: d.id } });
+    }
+    await tx.codeBooster.update({
+      where: { id: codeId },
+      data: { statut: "ANNULE", annuleLe: instant, annuleParId: acteur.id },
+    });
+    await journaliser(tx, {
+      compteId: acteur.id,
+      action: "booster.code.annuler",
+      cible: `DemandeBooster:${d.numero}`,
+      details: { code: formaterCode(code.code), rembourse: d.prixUnitaire },
+    });
+  });
+  revaliderBoosters();
 }

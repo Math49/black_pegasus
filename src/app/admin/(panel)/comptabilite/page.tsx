@@ -604,6 +604,14 @@ async function Contenu({
                       <Icon nom="etiquette" taille={13} />
                       {m.venteCarte.numero}
                     </Link>
+                  ) : m.demandeBooster?.numero ? (
+                    <Link
+                      href="/admin/cards/boosters?statut=validee"
+                      className="bp-tag bp-cible hover:text-texte"
+                    >
+                      <Icon nom="cadeau" taille={13} />
+                      {m.demandeBooster.numero}
+                    </Link>
                   ) : (
                     <span className="text-texte-attenue">—</span>
                   ),
