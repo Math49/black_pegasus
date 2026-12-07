@@ -218,7 +218,10 @@ describe("demandes", () => {
       { quantite: "51" },
       { quantite: "1.5" },
     ])
-      expect(schemaDemandeBooster.safeParse({ ...valide, ...champ }).success, JSON.stringify(champ)).toBe(false);
+      expect(
+        schemaDemandeBooster.safeParse({ ...valide, ...champ }).success,
+        JSON.stringify(champ),
+      ).toBe(false);
   });
 
   it("montant, motif, numérotation et catégorie système", () => {
