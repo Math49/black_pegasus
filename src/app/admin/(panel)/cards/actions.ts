@@ -42,6 +42,13 @@ const schemaCarte = z.object({
   prix: entier("Prix", 10_000_000),
   stock: entier("Stock", 100_000),
   visible: z.enum(["0", "1"]).transform((v) => v === "1"),
+  // Vide : hors boosters.
+  rareteId: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .transform((v) => v || null),
 });
 
 // Durée saisie en heures ou en jours, enregistrée en heures (30 jours au plus).

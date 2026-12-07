@@ -24,7 +24,7 @@ import { CSS } from "@dnd-kit/utilities";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from "react";
 import {
   actionAjusterStock,
   actionDeplacerCarte,
@@ -42,6 +42,7 @@ import {
   FILTRES_PAR_DEFAUT,
   type FiltresCatalogue,
 } from "@/domaine/cards";
+import { jetonCouleur } from "@/domaine/boosters";
 import { LIBELLES_ETAT_ENCHERE, type EtatEnchere } from "@/domaine/encheres";
 import { Button, IconButton } from "@/composants/ui/Button";
 import { CompteARebours } from "@/composants/ui/CompteARebours";
@@ -55,6 +56,23 @@ import type { Resultat } from "@/lib/resultat";
 import { FormulaireCarte } from "./FormulaireCarte";
 
 export type CategorieCards = { id: string; nom: string; ordre: number; cartes: number };
+export type RareteCarte = { id: string; nom: string; couleur: string };
+
+/** Raretés par identifiant, pour l'étiquette des tuiles. */
+const ContexteRaretes = createContext<Map<string, RareteCarte>>(new Map());
+
+/** Étiquette interne de rareté (panel seulement). */
+function EtiquetteRarete({ rarete }: { rarete: RareteCarte }) {
+  return (
+    <span
+      className="bp-tag self-start text-[11px]"
+      style={{ borderColor: jetonCouleur(rarete.couleur), color: jetonCouleur(rarete.couleur) }}
+    >
+      {rarete.nom}
+    </span>
+  );
+}
+
 export type CarteAdmin = {
   id: string;
   categorieId: string;
@@ -65,6 +83,8 @@ export type CarteAdmin = {
   visible: boolean;
   photoUrl: string | null;
   categorie: { nom: string };
+  /** Rareté interne (boosters) ; null : hors boosters. */
+  rareteId: string | null;
   /** Enchère ouverte sur la carte (REFONTE-ADMIN § 5). */
   enchere?: {
     id: string;
@@ -356,6 +376,7 @@ function TuileCarte({
     disabled: !triable,
   });
   const etat = etatCarte(carte.stock);
+  const rarete = useContext(ContexteRaretes).get(carte.rareteId ?? "");
   return (
     <li
       ref={setNodeRef}
@@ -390,6 +411,7 @@ function TuileCarte({
             {formaterDollars(carte.prix)}
           </span>
           {!carte.visible && <span className="bp-tag self-start text-[11px]">Masquée</span>}
+          {rarete && <EtiquetteRarete rarete={rarete} />}
         </div>
         <div className="flex flex-none flex-col items-center gap-1">
           {triable && (
@@ -463,15 +485,19 @@ export function GestionCards({
   categories: categoriesServeur,
   cartes: cartesServeur,
   maintenant,
+  raretes,
 }: {
   categories: CategorieCards[];
   cartes: CarteAdmin[];
+  /** Raretés internes des boosters (filtre, formulaire, étiquette). */
+  raretes: RareteCarte[];
   /** Heure du serveur (ISO), référence des comptes à rebours. */
   maintenant: string;
 }) {
   const router = useRouter();
   const [enCours, demarrer] = useTransition();
   const [etat, setEtat] = useState<Etat>(null);
+  const parRarete = useMemo(() => new Map(raretes.map((r) => [r.id, r])), [raretes]);
 
   // État local optimiste, recalé à chaque nouvelle donnée du serveur.
   const [source, setSource] = useState({ categoriesServeur, cartesServeur });
@@ -624,286 +650,300 @@ export function GestionCards({
   );
 
   return (
-    <DndContext
-      // Identifiant fixe : évite un décalage d'hydratation des attributs ARIA de dnd-kit.
-      id="catalogue-cartes"
-      sensors={sensors}
-      collisionDetection={collisions}
-      onDragEnd={finGlisser}
-      accessibility={{ announcements: annonces, screenReaderInstructions: instructions }}
-    >
-      <div className="grid grid-cols-[300px_minmax(0,1fr)] items-start gap-5">
-        <GlassCard
-          as="section"
-          variante="admin"
-          aria-labelledby="titre-categories-cartes"
-          className="sticky top-5 flex max-h-[calc(100dvh-40px)] flex-col gap-4 overflow-y-auto p-4"
-        >
-          <div className="flex flex-col gap-1 px-1">
-            <h2 id="titre-categories-cartes" className="m-0 titre text-lg font-semibold">
-              Catégories
-            </h2>
-            <span className="text-xs text-texte-attenue">
-              Glissez une catégorie pour l’ordonner, ou une carte sur une catégorie pour l’y
-              déplacer.
-            </span>
-          </div>
-          {categories.length > 0 && (
-            <button
-              type="button"
-              aria-current={ensemble ? "true" : undefined}
-              onClick={() => {
-                setChoisie(VUE_ENSEMBLE);
-                setFiltres({ ...filtres, q: "" });
-              }}
-              className={cx(
-                "flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[12px] border border-transparent bg-transparent py-2 pr-3 pl-3 text-left font-[inherit] text-texte",
-                ensemble && "border-[var(--bp-trait-18)] bg-[var(--bp-voile-6)]",
-              )}
-            >
-              <span className="flex items-center gap-2 text-sm font-bold">
-                <Icon nom="grille" taille={16} className="text-texte-attenue" />
-                Vue d’ensemble
-              </span>
-              <span className="flex-none rounded-full bg-[var(--bp-voile-6)] px-2 py-0.5 text-xs chiffres text-texte-doux">
-                {cartes.length}
-              </span>
-            </button>
-          )}
-          {categories.length === 0 ? (
-            <p className="m-0 text-sm text-texte-doux">Aucune catégorie.</p>
-          ) : (
-            <SortableContext
-              items={categories.map((c) => c.id)}
-              strategy={verticalListSortingStrategy}
-            >
-              <ul
-                aria-label="Catégories de cartes"
-                className="m-0 flex list-none flex-col gap-1 p-0"
-              >
-                {categories.map((c) => (
-                  <LigneCategorie
-                    key={c.id}
-                    categorie={c}
-                    active={!recherche && c.id === categorie?.id}
-                    triable
-                    onChoisir={() => {
-                      setChoisie(c.id);
-                      setFiltres({ ...filtres, q: "" });
-                    }}
-                    onModifier={() => setCategorieModifiee(c)}
-                  />
-                ))}
-              </ul>
-            </SortableContext>
-          )}
-          <NouvelleCategorie />
-        </GlassCard>
-
-        <GlassCard
-          as="section"
-          variante="admin"
-          aria-labelledby="titre-cartes"
-          className="flex min-w-0 flex-col gap-5 p-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <h2 id="titre-cartes" className="m-0 titre text-xl font-semibold">
-                {recherche
-                  ? `Recherche « ${filtres.q.trim()} »`
-                  : ensemble
-                    ? "Vue d’ensemble"
-                    : (categorie?.nom ?? "Cartes")}
+    <ContexteRaretes.Provider value={parRarete}>
+      <DndContext
+        // Identifiant fixe : évite un décalage d'hydratation des attributs ARIA de dnd-kit.
+        id="catalogue-cartes"
+        sensors={sensors}
+        collisionDetection={collisions}
+        onDragEnd={finGlisser}
+        accessibility={{ announcements: annonces, screenReaderInstructions: instructions }}
+      >
+        <div className="grid grid-cols-[300px_minmax(0,1fr)] items-start gap-5">
+          <GlassCard
+            as="section"
+            variante="admin"
+            aria-labelledby="titre-categories-cartes"
+            className="sticky top-5 flex max-h-[calc(100dvh-40px)] flex-col gap-4 overflow-y-auto p-4"
+          >
+            <div className="flex flex-col gap-1 px-1">
+              <h2 id="titre-categories-cartes" className="m-0 titre text-lg font-semibold">
+                Catégories
               </h2>
-              <span className="text-[13px] text-texte-attenue">
-                {ensemble ? (
-                  <>
-                    {nombreAffiche} carte{nombreAffiche > 1 ? "s" : ""} · {categories.length}{" "}
-                    catégorie{categories.length > 1 ? "s" : ""}, dans l’ordre du site
-                  </>
-                ) : (
-                  <>
-                    {affichees.length} carte{affichees.length > 1 ? "s" : ""}
-                    {recherche ? " dans tout le catalogue" : ""} · {cartes.length} au total
-                  </>
-                )}
+              <span className="text-xs text-texte-attenue">
+                Glissez une catégorie pour l’ordonner, ou une carte sur une catégorie pour l’y
+                déplacer.
               </span>
             </div>
-            <Button
-              taille="panel"
-              icone="plus"
-              disabled={categories.length === 0}
-              onClick={() => setEdition(null)}
-            >
-              Ajouter une carte
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
-            <Field
-              label="Rechercher dans tout le catalogue"
-              type="search"
-              value={filtres.q}
-              maxLength={80}
-              onChange={(e) => setFiltres({ ...filtres, q: e.target.value })}
-            />
-            <Select
-              label="Visibilité"
-              value={filtres.visibilite}
-              onChange={(e) =>
-                setFiltres({
-                  ...filtres,
-                  visibilite: e.target.value as FiltresCatalogue["visibilite"],
-                })
-              }
-              options={[
-                { valeur: "toutes", libelle: "Toutes" },
-                { valeur: "visibles", libelle: "Visibles sur le site" },
-                { valeur: "masquees", libelle: "Masquées" },
-              ]}
-            />
-            <Select
-              label="Stock"
-              value={filtres.stock}
-              onChange={(e) =>
-                setFiltres({ ...filtres, stock: e.target.value as FiltresCatalogue["stock"] })
-              }
-              options={[
-                { valeur: "tous", libelle: "Tous" },
-                { valeur: "enStock", libelle: "En stock" },
-                { valeur: "epuisees", libelle: "Épuisées" },
-              ]}
-            />
-            <Select
-              label="Mode de vente"
-              value={filtres.mode}
-              onChange={(e) =>
-                setFiltres({ ...filtres, mode: e.target.value as FiltresCatalogue["mode"] })
-              }
-              options={[
-                { valeur: "tous", libelle: "Tous" },
-                { valeur: "vente", libelle: "Vente classique" },
-                { valeur: "enchere", libelle: "Aux enchères" },
-              ]}
-            />
-          </div>
-
-          {!triable && (
-            <p className="m-0 flex items-center gap-2 text-[13px] text-texte-doux">
-              <Icon nom="information" taille={16} className="text-argent-1" />
-              Le glisser-déposer est désactivé pendant une recherche ou un filtre.
+            {categories.length > 0 && (
               <button
                 type="button"
-                className="bp-nav-lien cursor-pointer border-0 bg-transparent font-[inherit]"
-                onClick={() => setFiltres(FILTRES_PAR_DEFAUT)}
+                aria-current={ensemble ? "true" : undefined}
+                onClick={() => {
+                  setChoisie(VUE_ENSEMBLE);
+                  setFiltres({ ...filtres, q: "" });
+                }}
+                className={cx(
+                  "flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[12px] border border-transparent bg-transparent py-2 pr-3 pl-3 text-left font-[inherit] text-texte",
+                  ensemble && "border-[var(--bp-trait-18)] bg-[var(--bp-voile-6)]",
+                )}
               >
-                Effacer les filtres
+                <span className="flex items-center gap-2 text-sm font-bold">
+                  <Icon nom="grille" taille={16} className="text-texte-attenue" />
+                  Vue d’ensemble
+                </span>
+                <span className="flex-none rounded-full bg-[var(--bp-voile-6)] px-2 py-0.5 text-xs chiffres text-texte-doux">
+                  {cartes.length}
+                </span>
               </button>
-            </p>
-          )}
-          <MessageEtat etat={etat} />
-
-          {ensemble ? (
-            groupes.length === 0 ? (
-              <p className="m-0 text-texte-doux">Aucune carte à afficher.</p>
+            )}
+            {categories.length === 0 ? (
+              <p className="m-0 text-sm text-texte-doux">Aucune catégorie.</p>
             ) : (
-              groupes.map((g) => (
-                <section
-                  key={g.categorie.id}
-                  aria-labelledby={`ensemble-${g.categorie.id}`}
-                  className="flex flex-col gap-3"
+              <SortableContext
+                items={categories.map((c) => c.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                <ul
+                  aria-label="Catégories de cartes"
+                  className="m-0 flex list-none flex-col gap-1 p-0"
                 >
-                  <div className="flex items-center gap-3 border-b border-[var(--bp-trait-8)] pb-2">
-                    <span className="text-xs font-bold chiffres text-texte-attenue">
-                      {categories.indexOf(g.categorie) + 1}.
-                    </span>
-                    <h3
-                      id={`ensemble-${g.categorie.id}`}
-                      className="m-0 titre text-base font-semibold"
-                    >
-                      {g.categorie.nom}
-                    </h3>
-                    <span className="rounded-full bg-[var(--bp-voile-6)] px-2 py-0.5 text-xs chiffres text-texte-doux">
-                      {g.cartes.length}
-                    </span>
-                  </div>
-                  {g.cartes.length === 0 ? (
-                    <p className="m-0 text-sm text-texte-attenue">Aucune carte.</p>
-                  ) : (
-                    listeTuiles(g.cartes, `Cartes de ${g.categorie.nom}`, false)
-                  )}
-                </section>
-              ))
-            )
-          ) : affichees.length === 0 ? (
-            <p className="m-0 text-texte-doux">
-              {categories.length === 0
-                ? "Créez une catégorie avant d’ajouter une carte."
-                : "Aucune carte à afficher."}
-            </p>
-          ) : (
-            listeTuiles(affichees, "Cartes", recherche)
-          )}
-        </GlassCard>
-      </div>
+                  {categories.map((c) => (
+                    <LigneCategorie
+                      key={c.id}
+                      categorie={c}
+                      active={!recherche && c.id === categorie?.id}
+                      triable
+                      onChoisir={() => {
+                        setChoisie(c.id);
+                        setFiltres({ ...filtres, q: "" });
+                      }}
+                      onModifier={() => setCategorieModifiee(c)}
+                    />
+                  ))}
+                </ul>
+              </SortableContext>
+            )}
+            <NouvelleCategorie />
+          </GlassCard>
 
-      <Modal
-        ouvert={edition !== undefined}
-        onFermer={() => setEdition(undefined)}
-        titre={edition ? `Modifier ${edition.nom}` : "Ajouter une carte"}
-        largeur={720}
-      >
-        {edition !== undefined && (
-          <FormulaireCarte
-            key={edition?.id ?? "nouvelle"}
-            carte={edition}
-            categories={categories}
-            categorieParDefaut={categorie?.id}
-            fermer={() => setEdition(undefined)}
+          <GlassCard
+            as="section"
+            variante="admin"
+            aria-labelledby="titre-cartes"
+            className="flex min-w-0 flex-col gap-5 p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-col gap-1">
+                <h2 id="titre-cartes" className="m-0 titre text-xl font-semibold">
+                  {recherche
+                    ? `Recherche « ${filtres.q.trim()} »`
+                    : ensemble
+                      ? "Vue d’ensemble"
+                      : (categorie?.nom ?? "Cartes")}
+                </h2>
+                <span className="text-[13px] text-texte-attenue">
+                  {ensemble ? (
+                    <>
+                      {nombreAffiche} carte{nombreAffiche > 1 ? "s" : ""} · {categories.length}{" "}
+                      catégorie{categories.length > 1 ? "s" : ""}, dans l’ordre du site
+                    </>
+                  ) : (
+                    <>
+                      {affichees.length} carte{affichees.length > 1 ? "s" : ""}
+                      {recherche ? " dans tout le catalogue" : ""} · {cartes.length} au total
+                    </>
+                  )}
+                </span>
+              </div>
+              <Button
+                taille="panel"
+                icone="plus"
+                disabled={categories.length === 0}
+                onClick={() => setEdition(null)}
+              >
+                Ajouter une carte
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3">
+              <Field
+                label="Rechercher dans tout le catalogue"
+                type="search"
+                value={filtres.q}
+                maxLength={80}
+                onChange={(e) => setFiltres({ ...filtres, q: e.target.value })}
+              />
+              <Select
+                label="Visibilité"
+                value={filtres.visibilite}
+                onChange={(e) =>
+                  setFiltres({
+                    ...filtres,
+                    visibilite: e.target.value as FiltresCatalogue["visibilite"],
+                  })
+                }
+                options={[
+                  { valeur: "toutes", libelle: "Toutes" },
+                  { valeur: "visibles", libelle: "Visibles sur le site" },
+                  { valeur: "masquees", libelle: "Masquées" },
+                ]}
+              />
+              <Select
+                label="Stock"
+                value={filtres.stock}
+                onChange={(e) =>
+                  setFiltres({ ...filtres, stock: e.target.value as FiltresCatalogue["stock"] })
+                }
+                options={[
+                  { valeur: "tous", libelle: "Tous" },
+                  { valeur: "enStock", libelle: "En stock" },
+                  { valeur: "epuisees", libelle: "Épuisées" },
+                ]}
+              />
+              <Select
+                label="Mode de vente"
+                value={filtres.mode}
+                onChange={(e) =>
+                  setFiltres({ ...filtres, mode: e.target.value as FiltresCatalogue["mode"] })
+                }
+                options={[
+                  { valeur: "tous", libelle: "Tous" },
+                  { valeur: "vente", libelle: "Vente classique" },
+                  { valeur: "enchere", libelle: "Aux enchères" },
+                ]}
+              />
+              <Select
+                label="Rareté"
+                value={filtres.rarete}
+                onChange={(e) => setFiltres({ ...filtres, rarete: e.target.value })}
+                options={[
+                  { valeur: "toutes", libelle: "Toutes" },
+                  ...raretes.map((r) => ({ valeur: r.id, libelle: r.nom })),
+                  { valeur: "sans", libelle: "Sans rareté (hors boosters)" },
+                ]}
+              />
+            </div>
+
+            {!triable && (
+              <p className="m-0 flex items-center gap-2 text-[13px] text-texte-doux">
+                <Icon nom="information" taille={16} className="text-argent-1" />
+                Le glisser-déposer est désactivé pendant une recherche ou un filtre.
+                <button
+                  type="button"
+                  className="bp-nav-lien cursor-pointer border-0 bg-transparent font-[inherit]"
+                  onClick={() => setFiltres(FILTRES_PAR_DEFAUT)}
+                >
+                  Effacer les filtres
+                </button>
+              </p>
+            )}
+            <MessageEtat etat={etat} />
+
+            {ensemble ? (
+              groupes.length === 0 ? (
+                <p className="m-0 text-texte-doux">Aucune carte à afficher.</p>
+              ) : (
+                groupes.map((g) => (
+                  <section
+                    key={g.categorie.id}
+                    aria-labelledby={`ensemble-${g.categorie.id}`}
+                    className="flex flex-col gap-3"
+                  >
+                    <div className="flex items-center gap-3 border-b border-[var(--bp-trait-8)] pb-2">
+                      <span className="text-xs font-bold chiffres text-texte-attenue">
+                        {categories.indexOf(g.categorie) + 1}.
+                      </span>
+                      <h3
+                        id={`ensemble-${g.categorie.id}`}
+                        className="m-0 titre text-base font-semibold"
+                      >
+                        {g.categorie.nom}
+                      </h3>
+                      <span className="rounded-full bg-[var(--bp-voile-6)] px-2 py-0.5 text-xs chiffres text-texte-doux">
+                        {g.cartes.length}
+                      </span>
+                    </div>
+                    {g.cartes.length === 0 ? (
+                      <p className="m-0 text-sm text-texte-attenue">Aucune carte.</p>
+                    ) : (
+                      listeTuiles(g.cartes, `Cartes de ${g.categorie.nom}`, false)
+                    )}
+                  </section>
+                ))
+              )
+            ) : affichees.length === 0 ? (
+              <p className="m-0 text-texte-doux">
+                {categories.length === 0
+                  ? "Créez une catégorie avant d’ajouter une carte."
+                  : "Aucune carte à afficher."}
+              </p>
+            ) : (
+              listeTuiles(affichees, "Cartes", recherche)
+            )}
+          </GlassCard>
+        </div>
+
+        <Modal
+          ouvert={edition !== undefined}
+          onFermer={() => setEdition(undefined)}
+          titre={edition ? `Modifier ${edition.nom}` : "Ajouter une carte"}
+          largeur={720}
+        >
+          {edition !== undefined && (
+            <FormulaireCarte
+              key={edition?.id ?? "nouvelle"}
+              carte={edition}
+              categories={categories}
+              raretes={raretes}
+              categorieParDefaut={categorie?.id}
+              fermer={() => setEdition(undefined)}
+            />
+          )}
+        </Modal>
+        {categorieModifiee && (
+          <ModaleCategorie
+            key={categorieModifiee.id}
+            categorie={categorieModifiee}
+            fermer={() => setCategorieModifiee(null)}
           />
         )}
-      </Modal>
-      {categorieModifiee && (
-        <ModaleCategorie
-          key={categorieModifiee.id}
-          categorie={categorieModifiee}
-          fermer={() => setCategorieModifiee(null)}
-        />
-      )}
-      <Modal
-        ouvert={suppression !== null}
-        onFermer={() => {
-          if (!retirer.enCours) setSuppression(null);
-        }}
-        titre="Retirer la carte"
-        icone="alerte"
-        actions={
-          <>
-            <Button
-              variante="verre"
-              taille="panel"
-              disabled={retirer.enCours}
-              onClick={() => setSuppression(null)}
-            >
-              Conserver la carte
-            </Button>
-            <Button
-              variante="danger"
-              taille="panel"
-              icone="corbeille"
-              disabled={retirer.enCours}
-              onClick={() => suppression && retirer.enregistrer(suppression.id)}
-            >
-              Retirer la carte
-            </Button>
-          </>
-        }
-      >
-        <p className="m-0 leading-relaxed">
-          « {suppression?.nom} » sera retirée du catalogue et du site. Ses ventes restent lisibles.
-        </p>
-        <MessageEtat etat={retirer.etat} />
-      </Modal>
-    </DndContext>
+        <Modal
+          ouvert={suppression !== null}
+          onFermer={() => {
+            if (!retirer.enCours) setSuppression(null);
+          }}
+          titre="Retirer la carte"
+          icone="alerte"
+          actions={
+            <>
+              <Button
+                variante="verre"
+                taille="panel"
+                disabled={retirer.enCours}
+                onClick={() => setSuppression(null)}
+              >
+                Conserver la carte
+              </Button>
+              <Button
+                variante="danger"
+                taille="panel"
+                icone="corbeille"
+                disabled={retirer.enCours}
+                onClick={() => suppression && retirer.enregistrer(suppression.id)}
+              >
+                Retirer la carte
+              </Button>
+            </>
+          }
+        >
+          <p className="m-0 leading-relaxed">
+            « {suppression?.nom} » sera retirée du catalogue et du site. Ses ventes restent
+            lisibles.
+          </p>
+          <MessageEtat etat={retirer.etat} />
+        </Modal>
+      </DndContext>
+    </ContexteRaretes.Provider>
   );
 }

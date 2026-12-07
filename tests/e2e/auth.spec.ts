@@ -30,6 +30,7 @@ test("administrateur : gabarit complet, Comptes et Paramètres accessibles", asy
     "Demandes2",
     "Cartes",
     "Ventes",
+    "Boosters",
     "Comptes",
     "Paramètres",
   ]);

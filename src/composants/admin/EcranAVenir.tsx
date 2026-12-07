@@ -2,7 +2,7 @@ import { GlassCard } from "../ui/GlassCard";
 import { Icon } from "../ui/Icon";
 
 /** Contenu provisoire d'un écran livré dans une phase ultérieure (docs/PLAN.md). */
-export function EcranAVenir({ phase, contenu }: { phase: number; contenu: string }) {
+export function EcranAVenir({ phase, contenu }: { phase: number | string; contenu: string }) {
   return (
     <GlassCard variante="admin" className="flex items-start gap-4 rounded-[24px] p-8">
       <Icon nom="information" className="mt-0.5 text-or-icone" />

@@ -13,7 +13,7 @@ export const metadata = { title: "Cartes" };
 
 async function Contenu() {
   await exigerPermission("cards.gerer");
-  const [{ categories, cartes }, encheres, instant] = await Promise.all([
+  const [{ categories, cartes, raretes }, encheres, instant] = await Promise.all([
     lireCardsAdmin(),
     lireEncheresOuvertes(),
     maintenant(),
@@ -23,6 +23,7 @@ async function Contenu() {
       <EnTetePanel titre="Cartes" fil={[{ libelle: "Cards" }, { libelle: "Cartes" }]} />
       <GestionCards
         maintenant={instant.toISOString()}
+        raretes={raretes}
         categories={categories.map((c) => ({
           id: c.id,
           nom: c.nom,
@@ -38,6 +39,7 @@ async function Contenu() {
           stock: c.stock,
           ordre: c.ordre,
           visible: c.visible,
+          rareteId: c.rareteId,
           photoUrl: c.photo ? urlPhoto(c.photo) : null,
           categorie: { nom: c.categorie.nom },
           enchere: (() => {

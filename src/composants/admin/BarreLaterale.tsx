@@ -105,6 +105,13 @@ export async function BarreLaterale() {
       visible: peut(r, "vente.consulter"),
     },
     {
+      groupe: "Cards",
+      href: "/admin/cards/boosters",
+      libelle: "Boosters",
+      icone: "cadeau",
+      visible: peut(r, "booster.traiter"),
+    },
+    {
       groupe: "Administration",
       href: "/admin/comptes",
       libelle: "Comptes",

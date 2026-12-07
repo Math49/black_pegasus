@@ -7,17 +7,19 @@ import { Button } from "@/composants/ui/Button";
 import { Checkbox, Field, Select } from "@/composants/ui/Field";
 import { Switch } from "@/composants/ui/Switch";
 import { MessageEtat, useEnregistrement } from "@/composants/admin/parametres/Section";
-import type { CarteAdmin } from "./GestionCards";
+import type { CarteAdmin, RareteCarte } from "./GestionCards";
 
 /** Ajout ou modification d'une carte (l'ordre se règle par glisser-déposer). */
 export function FormulaireCarte({
   carte,
   categories,
+  raretes,
   categorieParDefaut,
   fermer,
 }: {
   carte: CarteAdmin | null;
   categories: readonly { id: string; nom: string }[];
+  raretes: readonly RareteCarte[];
   categorieParDefaut?: string;
   fermer: () => void;
 }) {
@@ -59,6 +61,16 @@ export function FormulaireCarte({
           defaultValue={carte?.categorieId ?? categorieParDefaut ?? categories[0]?.id}
           aide={carte ? "Une nouvelle catégorie place la carte en fin de liste." : undefined}
           options={categories.map((c) => ({ valeur: c.id, libelle: c.nom }))}
+        />
+        <Select
+          label="Rareté (boosters)"
+          name="rareteId"
+          defaultValue={carte?.rareteId ?? ""}
+          aide="Interne : jamais affichée sur le site. Sans rareté, la carte ne sort d’aucun booster."
+          options={[
+            { valeur: "", libelle: "Aucune (hors boosters)" },
+            ...raretes.map((x) => ({ valeur: x.id, libelle: x.nom })),
+          ]}
         />
         <Field
           label="Prix ($)"

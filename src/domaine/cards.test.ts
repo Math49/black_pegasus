@@ -135,6 +135,17 @@ describe("catalogue à gros volume (R-3)", () => {
     expect(filtresActifs(FILTRES_PAR_DEFAUT)).toBe(false);
     expect(filtresActifs({ ...FILTRES_PAR_DEFAUT, q: " " })).toBe(false);
     expect(filtresActifs({ ...FILTRES_PAR_DEFAUT, stock: "epuisees" })).toBe(true);
+    expect(filtresActifs({ ...FILTRES_PAR_DEFAUT, rarete: "sans" })).toBe(true);
+    const avecRarete = [
+      { nom: "A", visible: true, stock: 1, rareteId: "r1" },
+      { nom: "B", visible: true, stock: 1, rareteId: null },
+    ];
+    expect(
+      filtrerCatalogue(avecRarete, { ...FILTRES_PAR_DEFAUT, rarete: "r1" }).map((c) => c.nom),
+    ).toEqual(["A"]);
+    expect(
+      filtrerCatalogue(avecRarete, { ...FILTRES_PAR_DEFAUT, rarete: "sans" }).map((c) => c.nom),
+    ).toEqual(["B"]);
   });
 });
 

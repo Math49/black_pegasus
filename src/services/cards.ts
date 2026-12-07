@@ -55,7 +55,11 @@ export async function lireCardsAdmin() {
       orderBy: [{ categorie: { ordre: "asc" } }, { ordre: "asc" }, { nom: "asc" }],
     }),
   ]);
-  return { categories, cartes };
+  const raretes = await prisma.rarete.findMany({
+    orderBy: [{ ordre: "asc" }, { nom: "asc" }],
+    select: { id: true, nom: true, couleur: true },
+  });
+  return { categories, cartes, raretes };
 }
 
 export const TAILLE_PAGE_VENTES = 30;
@@ -170,6 +174,8 @@ export type DonneesCarte = {
   prix: number;
   stock: number;
   visible: boolean;
+  /** Rareté interne (boosters) ; null : hors boosters. */
+  rareteId: string | null;
 };
 
 /** Ordre d'une carte ajoutée en fin de catégorie. */
@@ -200,6 +206,8 @@ export async function enregistrerCarte(
     await ecrire(acteur, "cards.carte", id ? `Carte:${id}` : "Carte", async (tx) => {
       if (!(await tx.categorieCarte.findUnique({ where: { id: donnees.categorieId } })))
         throw new ErreurMetier("Catégorie introuvable.");
+      if (donnees.rareteId && !(await tx.rarete.findUnique({ where: { id: donnees.rareteId } })))
+        throw new ErreurMetier("Rareté introuvable.");
       const data = { ...donnees, ...(photo !== undefined && { photo: cle }) };
       if (!id) {
         const ordre = await ordreEnFin(tx, donnees.categorieId);
