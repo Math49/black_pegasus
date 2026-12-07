@@ -78,18 +78,18 @@ function Codes({ demande, peutAnnuler }: { demande: DemandeAffichee; peutAnnuler
           </Button>
         )}
       </div>
-      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-2 p-0">
+      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2 p-0">
         {demande.codes.map((c) => (
           <li
             key={c.id}
-            className="flex items-center justify-between gap-2 rounded-controle border border-[var(--bp-trait-8)] bg-[var(--bp-voile-3)] py-1.5 pr-1.5 pl-3"
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-controle border border-[var(--bp-trait-8)] bg-[var(--bp-voile-3)] py-1.5 pr-1.5 pl-3"
           >
-            <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="flex flex-col gap-0.5">
               <span
                 className={
                   c.statut === "A_OUVRIR"
-                    ? "font-bold tracking-[0.06em] chiffres select-all"
-                    : "font-bold tracking-[0.06em] chiffres text-texte-attenue line-through"
+                    ? "font-bold tracking-[0.06em] chiffres whitespace-nowrap select-all"
+                    : "font-bold tracking-[0.06em] chiffres whitespace-nowrap text-texte-attenue line-through"
                 }
               >
                 {formaterCode(c.code)}
@@ -100,7 +100,7 @@ function Codes({ demande, peutAnnuler }: { demande: DemandeAffichee; peutAnnuler
               </span>
             </span>
             {c.statut === "A_OUVRIR" && (
-              <span className="flex gap-1">
+              <span className="ml-auto flex shrink-0 gap-1">
                 <Button
                   taille="panel-petit"
                   variante="verre"

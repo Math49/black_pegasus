@@ -186,6 +186,32 @@ test.describe("demandes de boosters", () => {
     await connexion(page, "Vincent Moretti");
     await page.goto("/admin/cards/boosters?statut=validee");
     const fiche = page.getByRole("article", { name: `Demande de ${CLIENT.prenom} ${CLIENT.nom}` });
+    // Le code ne chevauche ni ses boutons (Copier, Annuler) ni le bord, à toute largeur.
+    const chevauchements = () =>
+      fiche.locator("li").evaluateAll(
+        (lignes) =>
+          lignes.filter((li) => {
+            const texte = document.createRange();
+            texte.selectNodeContents(li.querySelector(".chiffres")!);
+            const code = texte.getBoundingClientRect();
+            const surBouton = [...li.querySelectorAll("button")].some((b) => {
+              const r = b.getBoundingClientRect();
+              return (
+                code.right > r.left &&
+                code.left < r.right &&
+                code.bottom > r.top &&
+                code.top < r.bottom
+              );
+            });
+            return code.right > li.getBoundingClientRect().right + 0.5 || surBouton;
+          }).length,
+      );
+    await expect(fiche.locator("li")).toHaveCount(3);
+    for (const largeur of [1280, 1000, 768, 375]) {
+      await page.setViewportSize({ width: largeur, height: 800 });
+      expect(await chevauchements(), `largeur ${largeur}`).toBe(0);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
     await fiche
       .getByRole("button", { name: /^Annuler le code/ })
       .first()
