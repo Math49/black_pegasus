@@ -52,7 +52,6 @@ const schemaType = z.object({
     .min(1, "Prix : au moins $1.")
     .max(10_000_000, "Prix : maximum $10 000 000."),
   mode: z.enum(["NORMAL", "LEGENDAIRE"], { message: "Mode inconnu." }),
-  couleur,
   quantiteMaxParDemande: z.coerce
     .number({ error: "Quantité maximale : nombre attendu." })
     .int("Quantité maximale : nombre entier.")
@@ -112,21 +111,18 @@ export async function actionAttribuerRarete(carteIds: unknown, rareteId: unknown
   );
 }
 
-/** Type de booster : champs du formulaire, `illustration` facultative, `retirerIllustration=1`. */
+/** Type de booster : champs du formulaire et `illustration` (visuel, obligatoire à la création). */
 export async function actionEnregistrerTypeBooster(formulaire: FormData) {
   return executer(async () => {
     const acteur = await exigerRole("booster.regler");
     const cible = id.nullable().parse(formulaire.get("id") || null);
     const donnees = schemaType.parse(Object.fromEntries(formulaire));
     let illustration = undefined;
-    if (formulaire.get("retirerIllustration") === "1") illustration = null;
-    else {
-      const fichier = formulaire.get("illustration");
-      if (fichier instanceof File && fichier.size > 0) {
-        exigerQuotaEnvoi(acteur.id);
-        illustration = await lireImageEnvoyee(fichier);
-        if (!illustration) throw new ErreurMetier("Illustration illisible.");
-      }
+    const fichier = formulaire.get("illustration");
+    if (fichier instanceof File && fichier.size > 0) {
+      exigerQuotaEnvoi(acteur.id);
+      illustration = await lireImageEnvoyee(fichier);
+      if (!illustration) throw new ErreurMetier("Visuel du booster illisible.");
     }
     return enregistrerTypeBooster(acteur, cible, donnees, illustration);
   });

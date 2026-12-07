@@ -83,16 +83,34 @@ test.describe("réglages des boosters", () => {
     await type.getByLabel(`Chance de ${PREFIXE} Mythique (%)`).fill("10");
     await expect(type.getByRole("status")).toContainText("100 %");
     await expect(type).toContainText(`${PREFIXE} Éclat`);
+    // Le visuel est obligatoire à la création ; l'aperçu l'affiche aussitôt.
+    await expect(type.getByLabel("Visuel du booster")).toHaveAttribute("required", "");
+    await type.getByLabel("Visuel du booster").setInputFiles("public/images/logos/bp-cards.webp");
+    await expect(type.locator(".bp-sachet--image img")).toBeVisible();
+    await expect(type.getByLabel("Couleur du sachet")).toHaveCount(0);
     const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
     expect(violations.map((v) => `${v.id} ${v.nodes[0]?.target}`)).toEqual([]);
     await type.getByRole("button", { name: "Enregistrer le booster" }).click();
     await expect(type).toBeHidden();
 
-    const [enregistre] = await sql<{ prix: number; mode: string; quantite: number }>(
-      `SELECT prix, mode, "quantiteMaxParDemande" AS quantite FROM "TypeBooster" WHERE nom = $1`,
+    const [enregistre] = await sql<{
+      prix: number;
+      mode: string;
+      quantite: number;
+      couleur: string;
+      visuel: boolean;
+    }>(
+      `SELECT prix, mode, "quantiteMaxParDemande" AS quantite, couleur,
+       illustration IS NOT NULL AS visuel FROM "TypeBooster" WHERE nom = $1`,
       [`${PREFIXE} Éclat`],
     );
-    expect(enregistre).toEqual({ prix: 750, mode: "NORMAL", quantite: 5 });
+    expect(enregistre).toEqual({
+      prix: 750,
+      mode: "NORMAL",
+      quantite: 5,
+      couleur: "violet",
+      visuel: true,
+    });
     const chances = await sql<{ nom: string; poids: number }>(
       `SELECT r.nom, c.poids FROM "ChanceBooster" c JOIN "Rarete" r ON r.id = c."rareteId"
        JOIN "TypeBooster" t ON t.id = c."typeBoosterId" WHERE t.nom = $1 ORDER BY c.poids`,

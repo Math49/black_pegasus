@@ -344,8 +344,9 @@ function FormulaireType({
 }) {
   const [nom, setNom] = useState(type?.nom ?? "");
   const [mode, setMode] = useState<ModeBooster>(type?.mode ?? "NORMAL");
-  const [couleur, setCouleur] = useState(type?.couleur ?? "violet");
   const [visible, setVisible] = useState(type?.visible ?? true);
+  // Aperçu du visuel choisi, avant l'envoi.
+  const [apercu, setApercu] = useState<string | null>(null);
   // Saisie des chances en pourcentage (texte), convertie en points de base à l'envoi.
   const [saisies, setSaisies] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -375,7 +376,6 @@ function FormulaireType({
         const d = new FormData(e.currentTarget);
         d.set("id", type?.id ?? "");
         d.set("mode", mode);
-        d.set("couleur", couleur);
         d.set("visible", visible ? "1" : "0");
         d.set("chances", JSON.stringify(poids));
         enregistrer(d);
@@ -411,12 +411,6 @@ function FormulaireType({
               libelle,
             }))}
           />
-          <Select
-            label="Couleur du sachet"
-            value={couleur}
-            onChange={(e) => setCouleur(e.target.value)}
-            options={OPTIONS_COULEURS}
-          />
           <Field
             label="Quantité maximale par demande"
             name="quantiteMaxParDemande"
@@ -428,16 +422,26 @@ function FormulaireType({
             defaultValue={type?.quantiteMaxParDemande ?? QUANTITE_MAX_PAR_DEFAUT}
           />
           <Field
-            label="Illustration (facultative)"
+            label="Visuel du booster"
             name="illustration"
             type="file"
+            required={!type?.illustrationUrl}
             accept="image/png,image/jpeg,image/webp"
-            aide="Au centre du sachet. PNG, JPG ou WEBP, 10 Mo maximum."
+            className="col-span-2 max-sm:col-span-1"
+            aide={
+              type?.illustrationUrl
+                ? "Laisser vide pour garder le visuel actuel. Portrait 2:3 (ex. 1024 × 1536), PNG, JPG ou WEBP, 10 Mo maximum."
+                : "Image du sachet, portrait 2:3 (ex. 1024 × 1536). PNG, JPG ou WEBP, 10 Mo maximum."
+            }
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              setApercu((avant) => {
+                if (avant) URL.revokeObjectURL(avant);
+                return f ? URL.createObjectURL(f) : null;
+              });
+            }}
           />
         </div>
-        {type?.illustrationUrl && (
-          <Checkbox name="retirerIllustration" value="1" label="Retirer l’illustration" />
-        )}
         <TextArea
           label="Description publique"
           name="description"
@@ -518,9 +522,9 @@ function FormulaireType({
         <span className="libelle">Aperçu</span>
         <SachetBooster
           nom={nom || "Nom du booster"}
-          couleur={couleur}
+          couleur={type?.couleur ?? (mode === "LEGENDAIRE" ? "or" : "violet")}
           mode={mode}
-          illustrationUrl={type?.illustrationUrl}
+          illustrationUrl={apercu ?? type?.illustrationUrl}
         />
       </div>
     </form>

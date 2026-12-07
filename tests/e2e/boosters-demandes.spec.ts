@@ -15,12 +15,15 @@ let raretes: Awaited<ReturnType<typeof instantaneRaretes>> = [];
 let compteurBpb: number | null = null;
 let compteursSemaines: { id: string; compteurOperations: number }[] = [];
 
+// Seules les données du test sont retirées : les demandes saisies à la main restent.
+const DU_TEST = `SELECT id FROM "DemandeBooster" WHERE "typeBoosterId" = '${TYPE}'`;
+
 async function nettoyer() {
-  await sql(`DELETE FROM "Mouvement" WHERE "demandeBoosterId" IS NOT NULL
+  await sql(`DELETE FROM "Mouvement" WHERE "demandeBoosterId" IN (${DU_TEST})
     AND "annuleMouvementId" IS NOT NULL`);
-  await sql(`DELETE FROM "Mouvement" WHERE "demandeBoosterId" IS NOT NULL`);
-  await sql(`DELETE FROM "CodeBooster"`);
-  await sql(`DELETE FROM "DemandeBooster"`);
+  await sql(`DELETE FROM "Mouvement" WHERE "demandeBoosterId" IN (${DU_TEST})`);
+  await sql(`DELETE FROM "CodeBooster" WHERE "demandeId" IN (${DU_TEST})`);
+  await sql(`DELETE FROM "DemandeBooster" WHERE "typeBoosterId" = '${TYPE}'`);
   await sql(`DELETE FROM "TypeBooster" WHERE id = '${TYPE}'`);
   await sql(`UPDATE "Carte" SET "rareteId" = NULL WHERE "rareteId" = '${RARETE}'`);
   await sql(`DELETE FROM "Rarete" WHERE id = '${RARETE}'`);
@@ -43,7 +46,8 @@ async function demander(page: Page, quantite: number) {
 const disponibles = async () => {
   const [{ n }] = await sql<{ n: number }>(
     `SELECT (SELECT COALESCE(SUM(stock), 0) FROM "Carte" WHERE "rareteId" = '${RARETE}')
-      - (SELECT count(*) FROM "CodeBooster" WHERE statut = 'A_OUVRIR' AND mode = 'NORMAL') AS n`,
+      - (SELECT count(*) FROM "CodeBooster" WHERE statut = 'A_OUVRIR' AND mode = 'NORMAL'
+         AND "demandeId" IN (${DU_TEST})) AS n`,
   );
   return Number(n);
 };

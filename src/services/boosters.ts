@@ -261,29 +261,31 @@ export type DonneesTypeBooster = {
   description: string;
   prix: number;
   mode: ModeBooster;
-  couleur: string;
   quantiteMaxParDemande: number;
   visible: boolean;
   chances: Chance[];
 };
 
+/** Teinte des tranches du sachet en 3D, le visuel importé couvrant la face. */
+const couleurParMode = (mode: ModeBooster) => (mode === "LEGENDAIRE" ? "or" : "violet");
+
 /**
- * Crée ou modifie un type de booster et ses chances. `illustration` : nouvelle image, `null`
- * pour la retirer, `undefined` pour garder l'actuelle.
+ * Crée ou modifie un type de booster et ses chances. `illustration` : visuel du sachet,
+ * obligatoire à la création ; `undefined` en modification pour garder l'actuel.
  */
 export async function enregistrerTypeBooster(
   acteur: CompteConnecte,
   id: string | null,
   d: DonneesTypeBooster,
-  illustration: ImageEnvoyee | null | undefined,
+  illustration: ImageEnvoyee | undefined,
 ) {
+  if (!id && !illustration) throw new ErreurMetier("Visuel du booster : importez une image.");
   const cle = illustration
     ? await enregistrerFichier("photos", illustration.octets, illustration.extension)
     : null;
   let ancienne: string | null = null;
   try {
     await ecrire(acteur, "booster.type", id ? `TypeBooster:${id}` : "TypeBooster", async (tx) => {
-      if (!estCouleur(d.couleur)) throw new ErreurMetier("Couleur inconnue.");
       // Une rareté à 0 % n'est pas enregistrée : elle ne compte pas dans le type.
       const chances = d.chances.filter((c) => c.poids > 0);
       verifierChances(chances);
@@ -296,7 +298,7 @@ export async function enregistrerTypeBooster(
         description: d.description,
         prix: d.prix,
         mode: d.mode,
-        couleur: d.couleur,
+        couleur: couleurParMode(d.mode),
         quantiteMaxParDemande: d.quantiteMaxParDemande,
         visible: d.visible,
       };

@@ -416,6 +416,28 @@
   .bp-fld[aria-invalid="true"] {
     border-color: var(--bp-alert-border);
   }
+  /* Champ fichier : texte centré, bouton « Parcourir » aux couleurs du verre */
+  .bp-fld[type="file"] {
+    display: flex;
+    align-items: center;
+    padding-left: 6px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .bp-fld[type="file"]::file-selector-button {
+    height: 34px;
+    margin-right: 12px;
+    padding: 0 14px;
+    border: 1px solid var(--bp-trait-8);
+    border-radius: calc(var(--bp-radius-control) - 4px);
+    background: var(--bp-voile-5);
+    color: var(--bp-text);
+    font: 600 13px / 1 var(--bp-font-body);
+    cursor: pointer;
+  }
+  .bp-fld[type="file"]:hover::file-selector-button {
+    background: var(--bp-voile-10);
+  }
   textarea.bp-fld {
     height: auto;
     min-height: 96px;
@@ -1425,6 +1447,18 @@
       inset 0 0 0 2px var(--bp-or-charte),
       inset 0 0 0 4px color-mix(in srgb, var(--bp-black) 60%, transparent),
       0 30px 70px -20px color-mix(in srgb, var(--bp-or-charte) 55%, transparent);
+  }
+  /* Visuel importé : format portrait 2:3, le cadre de l'image sert de bordure */
+  .bp-sachet--image {
+    aspect-ratio: 2 / 3;
+    border-radius: 12px;
+    background: var(--bp-black);
+  }
+  .bp-sachet--image.bp-sachet--legendaire {
+    box-shadow: 0 30px 70px -20px color-mix(in srgb, var(--bp-or-charte) 55%, transparent);
+  }
+  .bp-sachet--image .bp-sachet__reflet {
+    z-index: 1;
   }
   /* Bords thermosoudés en dents de scie */
   .bp-sachet__sertissage {

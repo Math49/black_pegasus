@@ -16,7 +16,7 @@ Décisions prises :
 | D4 | Moment du tirage | **À l'ouverture**. Pour le booster normal, chaque code validé **réserve** un exemplaire : l'ouverture ne peut jamais tomber à court. |
 | D5 | Comptabilité | Recette inscrite **à la validation** de la demande (le client a payé en jeu). Refus : rien. Annulation d'un code non ouvert : contre-passation de sa part. |
 | D6 | Mise en scène | L'animation peut **trahir la rareté sans la nommer** : chaque rareté a une intensité d'effet (sobre, brillant, spectaculaire). |
-| D7 | Visuel | **Sachet généré** par le site : nom du booster, logo Cards, couleur choisie parmi des jetons, illustration facultative. |
+| D7 | Visuel | **Image importée** par l'administrateur (portrait 2:3, obligatoire à la création d'un type) : c'est le sachet dans la vitrine, le panel et la scène 3D. Plus de choix de couleur ; les types sans image gardent le sachet généré (révision du 08/12/2026). |
 | D8 | Validité d'un code | **Sans limite** jusqu'à l'ouverture ; un administrateur peut l'annuler. |
 | D9 | 3D | **Mixte** : liste des boosters en CSS 3D + Motion ; page d'ouverture en WebGL (React Three Fiber), chargée seulement sur cette page. |
 | D10 | Cartes masquées | **Exclues** de tous les boosters. |

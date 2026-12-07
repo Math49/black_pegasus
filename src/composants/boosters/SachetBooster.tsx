@@ -4,8 +4,8 @@ import { jetonCouleur, type ModeBooster } from "@/domaine/boosters";
 import { cx } from "@/lib/classes";
 
 /**
- * Sachet de booster généré (CONCEPTION-BOOSTERS D7) : feuille métallisée à la couleur du type,
- * bords sertis, logo Cards, nom et illustration facultative. Uniquement des jetons de couleur.
+ * Sachet de booster : le visuel importé du type, en pleine page, avec reflet. Sans visuel
+ * (types anciens), sachet généré : feuille métallisée à la couleur du type, logo Cards et nom.
  * Purement visuel : l'inclinaison et les reflets animés sont ajoutés par l'appelant.
  */
 export function SachetBooster({
@@ -26,6 +26,29 @@ export function SachetBooster({
   className?: string;
   style?: CSSProperties;
 }) {
+  if (illustrationUrl)
+    return (
+      <div
+        aria-hidden="true"
+        className={cx(
+          "bp-sachet bp-sachet--image",
+          mode === "LEGENDAIRE" && "bp-sachet--legendaire",
+          className,
+        )}
+        style={{ "--sachet": jetonCouleur(couleur), ...style } as CSSProperties}
+      >
+        <Image
+          src={illustrationUrl}
+          alt=""
+          fill
+          sizes={compact ? "96px" : "(max-width: 640px) 62vw, 280px"}
+          className="object-cover"
+          draggable={false}
+          unoptimized={illustrationUrl.startsWith("blob:")}
+        />
+        <span className="bp-sachet__reflet" />
+      </div>
+    );
   return (
     <div
       aria-hidden="true"
@@ -50,24 +73,13 @@ export function SachetBooster({
           <span className="bp-sachet__marque">Black Pégasus Cards</span>
         </span>
         <span className="bp-sachet__medaillon">
-          {illustrationUrl ? (
-            <Image
-              src={illustrationUrl}
-              alt=""
-              fill
-              sizes="160px"
-              className="rounded-full object-cover"
-              draggable={false}
-            />
-          ) : (
-            <Image
-              src="/images/logos/bp-cards.webp"
-              alt=""
-              fill
-              sizes="160px"
-              className="object-contain p-3"
-            />
-          )}
+          <Image
+            src="/images/logos/bp-cards.webp"
+            alt=""
+            fill
+            sizes="160px"
+            className="object-contain p-3"
+          />
         </span>
         <span className="bp-sachet__nom">{nom}</span>
         <span className="bp-sachet__mention">

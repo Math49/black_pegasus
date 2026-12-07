@@ -40,12 +40,20 @@ function chargerImage(src: string) {
   });
 }
 
-/** Face avant du sachet : feuille métallisée, sertissages, logo, nom. */
+/** Face avant du sachet : le visuel importé, sinon feuille métallisée, logo et nom. */
 async function textureSachet(c: CouleursScene, nom: string, illustration: string | null) {
   const canvas = document.createElement("canvas");
   canvas.width = 640;
   canvas.height = 1024;
   const g = canvas.getContext("2d")!;
+  const visuel = illustration ? await chargerImage(illustration).catch(() => null) : null;
+  if (visuel) {
+    g.drawImage(visuel, 0, 0, 640, 1024);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    return texture;
+  }
   const degrade = g.createLinearGradient(0, 0, 640, 1024);
   degrade.addColorStop(0, melange(c.sachet, c.blanc, 0.35));
   degrade.addColorStop(0.2, c.sachet);
@@ -72,7 +80,7 @@ async function textureSachet(c: CouleursScene, nom: string, illustration: string
     }
   }
   // Médaillon
-  const logo = await chargerImage(illustration ?? "/images/logos/bp-cards.webp").catch(() => null);
+  const logo = await chargerImage("/images/logos/bp-cards.webp").catch(() => null);
   g.save();
   g.beginPath();
   g.arc(320, 430, 190, 0, Math.PI * 2);
@@ -83,8 +91,7 @@ async function textureSachet(c: CouleursScene, nom: string, illustration: string
   g.stroke();
   g.clip();
   if (logo) {
-    const t = illustration ? 380 : 300;
-    g.drawImage(logo, 320 - t / 2, 430 - t / 2, t, t);
+    g.drawImage(logo, 170, 280, 300, 300);
   }
   g.restore();
   // Nom
@@ -450,6 +457,14 @@ export default function SceneOuverture({
   onDechirer: () => void;
   onRevele: () => void;
 }) {
+  // Visuel importé : tranches et bande à déchirer en noir métallisé, assorties au cadre.
+  const teintes = useMemo(
+    () =>
+      illustrationUrl
+        ? { ...couleurs, sachet: melange(couleurs.noir, couleurs.blanc, 0.05) }
+        : couleurs,
+    [couleurs, illustrationUrl],
+  );
   const [base, setBase] = useState<Omit<Textures, "face"> | null>(null);
   const [face, setFace] = useState<THREE.Texture | null>(null);
 
@@ -493,7 +508,7 @@ export default function SceneOuverture({
       <Contenu
         phase={phase}
         textures={{ ...base, face: face ?? base.dos }}
-        couleurs={couleurs}
+        couleurs={teintes}
         intensite={intensite}
         onDechirer={onDechirer}
         onRevele={onRevele}
