@@ -25,6 +25,9 @@ const alea = (n: number) => {
 
 const LARGEUR_SACHET = 1.6;
 const HAUTEUR_SACHET = 2.56;
+/** Visuel importé (portrait 2:3) : sachet à ses proportions, languette = haut de l'image. */
+const HAUTEUR_VISUEL = LARGEUR_SACHET * 1.5;
+const HAUTEUR_LANGUETTE = 0.26;
 const LARGEUR_CARTE = 1.5;
 const HAUTEUR_CARTE = (LARGEUR_CARTE * 88) / 63;
 
@@ -189,9 +192,23 @@ type Textures = {
   halo: THREE.Texture;
 };
 
+/** Découpe du visuel : bas pour le corps du sachet, haut pour la languette. */
+function decouper(texture: THREE.Texture) {
+  const part = HAUTEUR_LANGUETTE / HAUTEUR_VISUEL;
+  const corps = texture.clone();
+  corps.repeat.set(1, 1 - part);
+  corps.needsUpdate = true;
+  const languette = texture.clone();
+  languette.repeat.set(1, part);
+  languette.offset.set(0, 1 - part);
+  languette.needsUpdate = true;
+  return { corps, languette };
+}
+
 function Contenu({
   phase,
   textures,
+  visuel,
   couleurs,
   intensite,
   onDechirer,
@@ -199,6 +216,8 @@ function Contenu({
 }: {
   phase: PhaseScene;
   textures: Textures;
+  /** Le sachet est un visuel importé : la languette en est le haut. */
+  visuel: boolean;
   couleurs: CouleursScene;
   intensite: IntensiteRarete;
   onDechirer: () => void;
@@ -216,6 +235,16 @@ function Contenu({
   const reglage = INTENSITES[intensite];
 
   const holo = useRef<THREE.ShaderMaterial>(null);
+
+  const decoupe = useMemo(
+    () => (visuel ? decouper(textures.sachet) : null),
+    [visuel, textures.sachet],
+  );
+  // Géométrie : le visuel garde ses proportions, la languette prolonge le corps vers le haut.
+  const hauteurCorps = decoupe ? HAUTEUR_VISUEL - HAUTEUR_LANGUETTE : HAUTEUR_SACHET - 0.2;
+  const yCorps = decoupe ? -HAUTEUR_LANGUETTE / 2 : 0;
+  const yBande = decoupe ? HAUTEUR_VISUEL / 2 - HAUTEUR_LANGUETTE / 2 : HAUTEUR_SACHET / 2 - 0.1;
+  const zBande = decoupe ? 0 : 0.035;
 
   // Particules : directions pseudo-aléatoires déterministes (rendu pur), rejouées à la
   // révélation.
@@ -262,7 +291,7 @@ function Contenu({
         secousse,
       );
       if (bande.current) {
-        bande.current.position.set(0, HAUTEUR_SACHET / 2 - 0.1, 0.035);
+        bande.current.position.set(0, yBande, zBande);
         bande.current.rotation.set(0, 0, 0);
       }
       return;
@@ -273,7 +302,7 @@ function Contenu({
       const p1 = Math.min(1, ecoule / 0.7);
       const p2 = Math.min(1, Math.max(0, (ecoule - 0.4) / 0.8));
       if (bande.current) {
-        bande.current.position.set(p1 * 1.8, HAUTEUR_SACHET / 2 - 0.1 + p1 * 1.4, 0.035 + p1);
+        bande.current.position.set(p1 * 1.8, yBande + p1 * 1.4, zBande + p1);
         bande.current.rotation.set(p1 * 1.2, 0, -p1 * 2.4);
       }
       s.position.set(0, -p2 * 3, -p2 * 0.5);
@@ -328,8 +357,8 @@ function Contenu({
         onPointerOver={() => phase === "scelle" && (document.body.style.cursor = "pointer")}
         onPointerOut={() => (document.body.style.cursor = "")}
       >
-        <mesh>
-          <boxGeometry args={[LARGEUR_SACHET, HAUTEUR_SACHET - 0.2, 0.06]} />
+        <mesh position-y={yCorps}>
+          <boxGeometry args={[LARGEUR_SACHET, hauteurCorps, 0.06]} />
           <meshStandardMaterial
             attach="material-0"
             color={couleurs.sachet}
@@ -356,7 +385,7 @@ function Contenu({
           />
           <meshStandardMaterial
             attach="material-4"
-            map={textures.sachet}
+            map={decoupe?.corps ?? textures.sachet}
             metalness={0.55}
             roughness={0.3}
           />
@@ -367,14 +396,35 @@ function Contenu({
             roughness={0.4}
           />
         </mesh>
-        <mesh ref={bande}>
-          <boxGeometry args={[LARGEUR_SACHET, 0.2, 0.07]} />
-          <meshStandardMaterial
-            color={melange(couleurs.sachet, couleurs.blanc, 0.2)}
-            metalness={0.8}
-            roughness={0.3}
-          />
-        </mesh>
+        {decoupe ? (
+          <mesh ref={bande}>
+            <boxGeometry args={[LARGEUR_SACHET, HAUTEUR_LANGUETTE, 0.06]} />
+            {[0, 1, 2, 3, 5].map((i) => (
+              <meshStandardMaterial
+                key={i}
+                attach={`material-${i}`}
+                color={couleurs.sachet}
+                metalness={0.7}
+                roughness={0.35}
+              />
+            ))}
+            <meshStandardMaterial
+              attach="material-4"
+              map={decoupe.languette}
+              metalness={0.55}
+              roughness={0.3}
+            />
+          </mesh>
+        ) : (
+          <mesh ref={bande}>
+            <boxGeometry args={[LARGEUR_SACHET, 0.2, 0.07]} />
+            <meshStandardMaterial
+              color={melange(couleurs.sachet, couleurs.blanc, 0.2)}
+              metalness={0.8}
+              roughness={0.3}
+            />
+          </mesh>
+        )}
       </group>
 
       <group ref={carte} visible={false}>
@@ -508,6 +558,7 @@ export default function SceneOuverture({
       <Contenu
         phase={phase}
         textures={{ ...base, face: face ?? base.dos }}
+        visuel={!!illustrationUrl}
         couleurs={teintes}
         intensite={intensite}
         onDechirer={onDechirer}
