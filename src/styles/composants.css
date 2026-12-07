@@ -1533,6 +1533,40 @@
   }
 }
 
+/* ── Vitrine des boosters : sachet 3D et sachet choisi ── */
+@layer components {
+  .bp-sachet-3d {
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  .bp-sachet-3d .bp-sachet {
+    transition: box-shadow 0.4s ease;
+  }
+  .bp-sachet-3d:hover .bp-sachet {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--bp-blanc) 30%, transparent),
+      0 40px 70px -24px color-mix(in srgb, var(--sachet) 55%, transparent);
+  }
+  .bp-sachet-choisi {
+    outline: 2px solid var(--bp-or-55);
+    outline-offset: 2px;
+    background: var(--bp-or-8);
+  }
+}
+
+/* ── Scène 3D de l'ouverture ── */
+@layer components {
+  .bp-scene-ouverture {
+    position: relative;
+    width: min(520px, 100%);
+    height: min(460px, 90vw);
+    min-height: 340px;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
 /* ── Ouverture d'un booster (version CSS, repli de la scène 3D) ── */
 @layer components {
   .bp-ouverture {

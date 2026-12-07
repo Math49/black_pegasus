@@ -762,7 +762,9 @@ export async function ouvrirBooster(code: string): Promise<ResultatOuverture> {
     });
     return versResultat(ouvert);
   });
-  revaliderBoosters();
+  // Le panel seulement : la disponibilité publique ne change pas (stock et réserve baissent
+  // ensemble), et rafraîchir la page d'ouverture interromprait la mise en scène.
+  revalidatePath("/admin", "layout");
   return resultat;
 }
 
