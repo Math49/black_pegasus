@@ -1592,9 +1592,9 @@
 @layer components {
   .bp-scene-ouverture {
     position: relative;
-    width: min(520px, 100%);
-    height: min(460px, 90vw);
-    min-height: 340px;
+    width: min(600px, 100%);
+    height: min(540px, 110vw);
+    min-height: 380px;
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;

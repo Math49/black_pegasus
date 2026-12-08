@@ -551,7 +551,7 @@ export default function SceneOuverture({
     <Canvas
       aria-hidden="true"
       dpr={[1, 2]}
-      camera={{ position: [0, 0, 6.4], fov: 35 }}
+      camera={{ position: [0, 0, 4.9], fov: 35 }}
       gl={{ antialias: true, alpha: true, preserveDrawingBuffer: false }}
       onContextMenu={(e) => e.preventDefault()}
     >

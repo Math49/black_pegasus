@@ -41,7 +41,7 @@ export function SachetBooster({
           src={illustrationUrl}
           alt=""
           fill
-          sizes={compact ? "96px" : "(max-width: 640px) 62vw, 280px"}
+          sizes="(max-width: 640px) 62vw, 280px"
           className="object-cover"
           draggable={false}
           unoptimized={illustrationUrl.startsWith("blob:")}
