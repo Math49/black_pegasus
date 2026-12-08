@@ -173,14 +173,62 @@ describe("construireMessage", () => {
     expect(f.description).toBe("Prix $28 000");
     expect(f.color).toBe(0xb48cf0);
     expect(f.image).toEqual({ url: `${BASE}/api/cartes/c1/photo` });
-    expect(f.url).toBe(`${BASE}/cards`);
+    const lienCarte = `${BASE}/cards?q=Dragon+*dor%C3%A9*#catalogue`;
+    expect(f.url).toBe(lienCarte);
     expect(f.footer).toEqual({ text: "Black Pégasus Cards" });
     expect(m.components[0]!.components[0]).toEqual({
       type: 2,
       style: 5,
       label: "Voir",
-      url: `${BASE}/cards`,
+      url: lienCarte,
     });
+  });
+
+  it("donne une adresse distincte à chaque fiche (Discord fusionne les adresses identiques)", () => {
+    const autre = valeursCarte({
+      ...carte,
+      id: "c2",
+      nom: "Kraken",
+      categorie: "Mer",
+      prix: 1,
+      stock: 1,
+      avecPhoto: false,
+    });
+    const homonyme = valeursCarte({
+      id: "c3",
+      nom: "Kraken",
+      categorie: "Mer",
+      prix: 2,
+      stock: 1,
+      avecPhoto: false,
+    });
+    const m = construireMessage({
+      type: "NOUVELLES_CARTES",
+      modele: modele({ libelleBouton: "Voir" }),
+      donnees: { elements: [carte, autre, homonyme] },
+      baseUrl: BASE,
+    });
+    const urls = m.embeds.map((f) => f.url);
+    expect(new Set(urls).size).toBe(3);
+    expect(urls[1]).toBe(`${BASE}/cards?q=Kraken#catalogue`);
+    expect(urls[2]).toBe(`${BASE}/cards?q=Kraken#3`);
+    // Plusieurs cartes : le bouton mène au catalogue entier.
+    expect(m.components[0]!.components[0]!.url).toBe(`${BASE}/cards`);
+
+    const boosters = construireMessage({
+      type: "NOUVEAUX_BOOSTERS",
+      modele: modele({ libelleBouton: "Voir" }),
+      donnees: {
+        elements: ["A", "B"].map((nom) =>
+          valeursBooster({ nom, description: "", prix: 10, illustration: null }),
+        ),
+      },
+      baseUrl: BASE,
+    });
+    expect(boosters.embeds.map((f) => f.url)).toEqual([
+      `${BASE}/cards/boosters`,
+      `${BASE}/cards/boosters#2`,
+    ]);
   });
 
   it("n'autorise aucune mention sans rôle valide, garde l'introduction", () => {

@@ -369,6 +369,13 @@ export function construireMessage(p: {
   const { type, modele, donnees, baseUrl } = p;
   const elements = donnees.elements.slice(0, LIMITES.fichesParMessage);
   const fiches = elements.map((e) => construireFiche(modele, e, baseUrl, typeAvecImage(type)));
+  // Discord n'affiche qu'une fiche parmi celles qui partagent une adresse : on les distingue.
+  const vues = new Set<string>();
+  fiches.forEach((f, i) => {
+    if (!f.url) return;
+    if (vues.has(f.url)) f.url = `${f.url.split("#")[0]}#${i + 1}`;
+    vues.add(f.url);
+  });
 
   if (donnees.suivi && fiches[0])
     fiches[0].fields = [{ name: "Suivi", value: couper(donnees.suivi, 1024) }];
@@ -390,7 +397,9 @@ export function construireMessage(p: {
   const contenu = couper(lignes.join("\n"), LIMITES.contenu);
 
   const premier = elements[0] ?? {};
-  const urlBouton = adresseAbsolue(premier._lien, baseUrl);
+  // Plusieurs éléments : le bouton mène à la page (sans la recherche du premier élément).
+  const lienBouton = elements.length > 1 ? premier._lien?.split(/[?#]/)[0] : premier._lien;
+  const urlBouton = adresseAbsolue(lienBouton, baseUrl);
   // Promotion : libellé propre à l'annonce ; sinon celui du modèle.
   const libelle = couper(
     (premier._bouton ?? remplir(modele.libelleBouton, premier)).trim(),
@@ -488,7 +497,8 @@ export const valeursCarte = (c: {
   prix: formaterDollars(c.prix),
   stock: String(c.stock),
   lien: "/cards",
-  _lien: "/cards",
+  // Lien propre à la carte : Discord fusionne les fiches qui partagent la même adresse.
+  _lien: `/cards?${new URLSearchParams({ q: c.nom })}#catalogue`,
   ...(c.avecPhoto ? { _image: `/api/cartes/${c.id}/photo` } : {}),
 });
 
