@@ -11,9 +11,9 @@ services:
     volumes:
       - donnees_postgres:/var/lib/postgresql/data
     ports:
-      - '127.0.0.1:${POSTGRES_PORT:-40531}:5432'
+      - "127.0.0.1:${POSTGRES_PORT:-40531}:5432"
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -27,9 +27,9 @@ services:
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:?renseigner PGADMIN_EMAIL}
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?renseigner PGADMIN_PASSWORD}
-      PGADMIN_CONFIG_SERVER_MODE: 'True'
+      PGADMIN_CONFIG_SERVER_MODE: "True"
     ports:
-      - '127.0.0.1:${PGADMIN_PORT:-40522}:80'
+      - "127.0.0.1:${PGADMIN_PORT:-40522}:80"
     volumes:
       - pgadmin_donnees:/var/lib/pgadmin
 
@@ -41,7 +41,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      PORT: '40530'
+      PORT: "40530"
       # L'application assemble l'adresse de la base et encode le mot de passe
       # (caractères spéciaux autorisés).
       POSTGRES_HOST: postgres
@@ -63,20 +63,52 @@ services:
       SOLDE_OUVERTURE: ${SOLDE_OUVERTURE:-}
       FUSEAU_SERVEUR: ${FUSEAU_SERVEUR:-Europe/Paris}
     ports:
-      - '127.0.0.1:${APP_PORT:-40530}:40530'
+      - "127.0.0.1:${APP_PORT:-40530}:40530"
     volumes:
       - fichiers:/app/donnees/fichiers
     healthcheck:
       test:
         [
-          'CMD',
-          'node',
-          '-e',
+          "CMD",
+          "node",
+          "-e",
           "fetch('http://127.0.0.1:40530/api/sante').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
       interval: 30s
       timeout: 5s
       retries: 5
+      start_period: 60s
+
+  # Bot Discord (docs/CONCEPTION-DISCORD.md) : même image, lancé après l'app (migrations faites).
+  # Sans DISCORD_BOT_TOKEN, il s'arrête aussitôt et reste arrêté.
+  bot:
+    image: ${APP_IMAGE:-ghcr.io/math49/black_pegasus:latest}
+    restart: on-failure
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # Adresse publique du site : images et liens des messages.
+      AUTH_URL: ${AUTH_URL}
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+    command: ["npm", "run", "--silent", "bot"]
+    healthcheck:
+      # Battement de cœur toutes les 30 s.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "const s=require('fs').statSync(require('os').tmpdir()+'/bot-vivant');process.exit(Date.now()-s.mtimeMs<90000?0:1)",
+        ]
+      interval: 60s
+      timeout: 5s
+      retries: 3
       start_period: 60s
 
   sauvegarde:
@@ -97,7 +129,7 @@ services:
       - sauvegardes:/sauvegardes
       - ./deploiement/sauvegarder.sh:/usr/local/bin/sauvegarder.sh:ro
       - ./deploiement/restaurer.sh:/usr/local/bin/restaurer.sh:ro
-    entrypoint: ['/bin/sh', '/usr/local/bin/sauvegarder.sh', 'boucle']
+    entrypoint: ["/bin/sh", "/usr/local/bin/sauvegarder.sh", "boucle"]
 
 volumes:
   donnees_postgres:

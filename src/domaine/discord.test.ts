@@ -361,7 +361,7 @@ describe("valeurs des événements", () => {
     expect(
       valeursEnchere({ id: "e", carteId: "c", carteNom: "D", avecPhoto: false, montant: null })
         .montant,
-    ).toBe("");
+    ).toBe("aucune offre");
     expect(
       valeursEnchere({ id: "e", carteId: "c", carteNom: "D", avecPhoto: false, montant: 2500 })
         .montant,

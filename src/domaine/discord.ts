@@ -145,7 +145,7 @@ export const TYPES_MESSAGE: Record<TypeMessageDiscord, DefinitionType> = {
     declenchement: "Fin prévue atteinte",
     variables: [
       v("carte", "Carte"),
-      v("montant", "Meilleure offre (vide sans offre)"),
+      v("montant", "Meilleure offre (« aucune offre » sinon)"),
       v("lien", "Lien du site"),
     ],
   },
@@ -535,7 +535,7 @@ export const valeursEnchere = (e: {
   ...(e.montantDepart !== undefined ? { montant_depart: formaterDollars(e.montantDepart) } : {}),
   ...(e.pas !== undefined ? { pas: formaterDollars(e.pas) } : {}),
   ...(e.montant !== undefined
-    ? { montant: e.montant === null ? "" : formaterDollars(e.montant) }
+    ? { montant: e.montant === null ? "aucune offre" : formaterDollars(e.montant) }
     : {}),
   ...(e.fin ? { fin: horodatage(e.fin) } : {}),
   lien: `/cards/encheres/${e.id}`,

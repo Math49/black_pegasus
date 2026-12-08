@@ -46,7 +46,7 @@ Décisions prises :
 | `PROMOTION` | Abonnés | Annonce manuelle | `{titre}` `{texte}` rédigés dans l'annonce (image et bouton propres à l'annonce ; le modèle fixe la mise en forme, la couleur et le pied) |
 | `ENCHERE_OUVERTE` | Abonnés | Ouverture d'une enchère | `{carte}` `{montant_depart}` `{pas}` `{fin}` `{lien}` |
 | `ENCHERE_OFFRE` | Abonnés | Offre déposée | `{carte}` `{montant}` `{fin}` `{lien}` |
-| `ENCHERE_TERMINEE` | Abonnés | Fin prévue atteinte | `{carte}` `{montant}` (vide sans offre) `{lien}` |
+| `ENCHERE_TERMINEE` | Abonnés | Fin prévue atteinte | `{carte}` `{montant}` (« aucune offre » sinon) `{lien}` |
 
 Points de détail :
 - **Mise à jour des messages staff (D13)** : la validation ou le refus d'une demande de booster, la remise d'une carte et le traitement d'une demande de contact modifient le message d'origine sans en poster un nouveau.

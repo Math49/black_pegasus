@@ -52,6 +52,9 @@ COPY --from=construction /app/src/generated ./src/generated
 COPY --from=construction /app/src/domaine ./src/domaine
 # Adresse de la base, lue par prisma.config.ts, l'application et init-prod.
 COPY --from=construction /app/src/lib/urlBase.ts ./src/lib/urlBase.ts
+# Service bot Discord (même image, commande « npm run bot ») ; tsconfig : alias « @/ » pour tsx.
+COPY --from=construction /app/src/bot ./src/bot
+COPY tsconfig.json ./
 COPY --from=construction /app/public ./public
 COPY --from=construction --chown=node:node /app/.next ./.next
 
