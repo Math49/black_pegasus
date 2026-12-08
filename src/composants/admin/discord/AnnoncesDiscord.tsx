@@ -491,8 +491,20 @@ function Editeur({
   );
 }
 
-function LigneAnnonce({ a, onModifier }: { a: AnnonceEcran; onModifier: () => void }) {
-  const suppression = useEnregistrement(actionSupprimerAnnonce);
+function LigneAnnonce({
+  a,
+  onModifier,
+  onSupprime,
+}: {
+  a: AnnonceEcran;
+  onModifier: () => void;
+  onSupprime: () => void;
+}) {
+  const suppression = useEnregistrement(async (id: string) => {
+    const r = await actionSupprimerAnnonce(id);
+    if (r.ok) onSupprime();
+    return r;
+  });
   const resume =
     a.genre === "PROMOTION"
       ? a.titre
@@ -543,14 +555,12 @@ function LigneAnnonce({ a, onModifier }: { a: AnnonceEcran; onModifier: () => vo
 
 export function AnnoncesDiscord(props: Props) {
   const [edition, setEdition] = useState<AnnonceEcran | null>(null);
-  // Brouillon ouvert dans l'éditeur ; l'éditeur se ferme s'il est supprimé.
+  // Brouillon ouvert dans l'éditeur : l'éditeur se ferme s'il est supprimé.
   const [idEdite, setIdEdite] = useState("");
   const ouvrir = (a: AnnonceEcran | null) => {
     setEdition(a);
     setIdEdite(a?.id ?? "");
   };
-  const editionVisible =
-    edition && (!idEdite || props.annonces.some((x) => x.id === idEdite)) ? edition : null;
   const brouillons = props.annonces.filter((a) => a.statut === "BROUILLON");
   const envoyees = props.annonces.filter((a) => a.statut === "ENVOYEE");
   return (
@@ -563,10 +573,10 @@ export function AnnoncesDiscord(props: Props) {
           </p>
         </GlassCard>
       )}
-      {editionVisible ? (
+      {edition ? (
         <Editeur
-          key={editionVisible.id || editionVisible.genre}
-          initial={editionVisible}
+          key={edition.id || edition.genre}
+          initial={edition}
           props={props}
           fermer={() => ouvrir(null)}
           surEnregistre={setIdEdite}
@@ -608,7 +618,14 @@ export function AnnoncesDiscord(props: Props) {
           ) : (
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {bloc.liste.map((a) => (
-                <LigneAnnonce key={a.id} a={a} onModifier={() => ouvrir(a)} />
+                <LigneAnnonce
+                  key={a.id}
+                  a={a}
+                  onModifier={() => ouvrir(a)}
+                  onSupprime={() => {
+                    if (a.id === idEdite) ouvrir(null);
+                  }}
+                />
               ))}
             </ul>
           )}

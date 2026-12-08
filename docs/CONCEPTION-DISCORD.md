@@ -95,7 +95,7 @@ Enchere             + finAnnonceeLe
    - une mise à jour (D13) retrouve l'`EnvoiDiscord` d'origine par la cible et modifie son message.
 3. Chaque envoi construit le message à partir du **modèle en vigueur** et des variables figées, puis respecte les limites de débit (file de discord.js). En cas d'échec temporaire (erreur réseau, limite de débit, panne Discord), il réessaie avec un délai croissant jusqu'à 5 tentatives.
 4. En cas d'échec définitif (salon inconnu, accès refusé, permission manquante), l'envoi est **abandonné** et l'abonnement passe en **pause** avec le motif (D15).
-5. Si `ParametresDiscord.actif` est faux, les événements s'accumulent sans être distribués. À la réactivation, le panel propose de les envoyer ou de les ignorer.
+5. Si `ParametresDiscord.actif` est faux, **aucun événement n'est mis en file** : rien ne part à la réactivation, ce qui évite d'envoyer d'un coup des messages périmés. Les brouillons d'annonce se préparent, mais leur envoi attend l'activation.
 
 ## 5. Règles du domaine (`src/domaine/discord.ts`, fonctions pures testées)
 
@@ -176,3 +176,16 @@ Méthode de `docs/PLAN-FILIALES.md` § 1 : domaine testé d'abord, migration, se
 - Identifiant du serveur staff, salons et rôles de chaque type staff.
 - Texte du statut affiché par le bot.
 - Texte et emplacement du bouton « S'abonner » sur le site.
+
+## 13. Bilan de réalisation (D-1 à D-5)
+
+Réalisé et testé localement : domaine pur (`src/domaine/discord.ts`, `discordFile.ts`), migration, modèles par défaut créés par `db:init-prod`, événements publiés dans les transactions métier, écrans **Réglages**, **Annonces** et **Serveurs**, service `bot` (commandes, file, pauses, mises à jour, fins d'enchères, purge), bouton « S'abonner » et encarts, documentation de déploiement (`docs/DEPLOIEMENT.md` § Bot Discord).
+
+Tests : domaine et permissions (Vitest), file d'envoi avec un faux Discord sur la base de développement (`npm run test:bot`), e2e `tests/e2e/discord.spec.ts` (bouton masqué ou visible, brouillon → envoi → événement, blocage et déblocage, axe).
+
+Écart avec la version initiale de ce document : un bot désactivé ne met rien en file (§ 4, point 5), plutôt que d'accumuler des événements à envoyer ou ignorer à la réactivation.
+
+Reste à faire hors développement :
+- **Essai réel** sur un serveur Discord de test puis sur le serveur staff : accueil, `/configurer`, `/statut`, messages staff et leur suivi, annonce, enchère (ouverture, offre, fin), pause après suppression d'un salon, blocage. Le client Discord n'a été simulé que dans les tests.
+- Régler le portail développeur et `DISCORD_BOT_TOKEN` en production (`docs/DEPLOIEMENT.md`).
+- Captures des écrans Discord du panel une fois les vrais réglages saisis.

@@ -34,6 +34,7 @@ Même organisation que `centrale_nai_sahp` : workflow `build.yml`, `Dockerfile` 
 | `pgadmin` | Administration de la base | `127.0.0.1:40522` |
 | `app` | Black Pégasus | `127.0.0.1:40520` |
 | `sauvegarde` | `pg_dump` + archive des fichiers, chaque jour à `HEURE_SAUVEGARDE` (UTC), conservés `RETENTION_JOURS` jours | — |
+| `bot` | Bot Discord (même image, `npm run bot`), démarré une fois `app` en bonne santé. Sans `DISCORD_BOT_TOKEN`, il s'arrête aussitôt et reste arrêté. | — |
 
 Les ports n'écoutent que sur `127.0.0.1` : le reverse proxy HTTPS du VPS publie `app`, et doit transmettre l'en-tête `X-Forwarded-For` (limitation de débit de la connexion).
 
@@ -48,7 +49,8 @@ Les variables sont décrites dans **`.env.production.example`** (à copier en `.
 | `AUTH_DISCORD_ID`, `AUTH_DISCORD_SECRET` | Application Discord (OAuth2). |
 | `ADMIN_DISCORD_ID` | Premier administrateur. |
 | `AGENCE_TELEPHONE`, `AGENCE_HORAIRES`, `AGENCE_IMMATRICULATION`, `SOLDE_OUVERTURE`, `FUSEAU_SERVEUR` | **Première initialisation uniquement.** Ensuite, tout se modifie dans Paramètres et ces variables sont ignorées. |
-| `DISCORD_BOT_TOKEN`, `PDF_TOKEN` | Facultatifs. |
+| `DISCORD_BOT_TOKEN` | Jeton du bot (portail Discord, onglet Bot). Facultatif : sans lui, pas de bot ni d'aperçu des profils Discord. Voir « Bot Discord » ci-dessous. |
+| `PDF_TOKEN` | Facultatif. |
 | `APP_IMAGE`, `HEURE_SAUVEGARDE`, `RETENTION_JOURS` | Valeurs par défaut fournies. |
 
 ## Premier lancement
@@ -102,9 +104,25 @@ docker compose start app
 
 Tout le circuit a été testé en local le 21/10/2026 : image `execution`, stack complète sous Postgres 17, initialisation automatique puis redémarrage sans effet, sauvegarde, restauration cohérente.
 
-## Développement
+## Bot Discord
+
+Conception : `docs/CONCEPTION-DISCORD.md`. Le bot utilise la **même application Discord** que la connexion (`AUTH_DISCORD_ID`) : le lien d'invitation du bouton « S'abonner » est construit à partir de cet identifiant.
+
+1. Portail développeur Discord, application du site :
+   - onglet **Bot** : créer le bot si besoin, **Reset Token**, copier le jeton dans `DISCORD_BOT_TOKEN` ;
+   - laisser **Public Bot** coché : n'importe quel serveur peut ajouter le bot ;
+   - ne cocher **aucune** intention privilégiée (Presence, Server Members, Message Content) : le bot n'utilise que l'intention `Guilds`.
+2. Redéployer la stack : le service `bot` se connecte, enregistre `/configurer` et `/statut` (leur apparition dans Discord peut prendre quelques minutes) et passe `healthy`.
+3. Ajouter le bot au serveur du staff : lien « S'abonner » du pied de page (visible après l'étape 4) ou, avant, l'URL `https://discord.com/oauth2/authorize?client_id=<AUTH_DISCORD_ID>&permissions=52224&scope=bot+applications.commands`. Permissions demandées : voir les salons, envoyer des messages, intégrer des liens, joindre des fichiers.
+4. Dans le panel, **Discord › Réglages** (administrateur) : identifiant du serveur staff, salon et rôle de chaque message staff, salon de test, puis **activer le bot**. Tant qu'il est désactivé, rien n'est mis en file et le bouton « S'abonner » est masqué.
+5. Relire les modèles de messages et utiliser « Envoyer un test » : le message arrive dans le salon de test.
+
+Chaque serveur abonné règle lui-même ses annonces avec `/configurer` (permission « Gérer le serveur »). Le panel affiche les serveurs, les abonnements en pause (salon supprimé, droits retirés) et permet de bloquer un serveur.
+
 
 `docker compose -f docker-compose.dev.yml up -d` lance le Postgres de développement. `--profile outils` ajoute pgAdmin sur `127.0.0.1:40522`.
+
+Bot Discord en développement : utiliser une application Discord de test et un serveur de test, renseigner `DISCORD_BOT_TOKEN` dans `.env`, puis lancer `npm run bot` à côté de `npm run dev`. `npm run test:bot` teste la file d'envoi sur la base de développement avec un faux Discord.
 
 ## Contrôles après déploiement
 
@@ -114,3 +132,4 @@ Tout le circuit a été testé en local le 21/10/2026 : image `execution`, stack
 - Créer un contrat de test, puis ouvrir son PDF : cela vérifie Chromium et le volume de fichiers. Annuler ensuite ce contrat (administrateur).
 - Lancer une sauvegarde immédiate et vérifier les deux archives.
 - Si les boosters sont configurés : ouvrir `/cards/boosters` et vérifier que la vitrine s'affiche.
+- Si le bot est configuré : le service `bot` est `healthy`, **Discord › Réglages** affiche « Bot en ligne », et « Envoyer un test » arrive dans le salon de test.

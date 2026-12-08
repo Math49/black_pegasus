@@ -43,3 +43,36 @@ export async function isolerBoosters() {
       JOIN "CodeBooster" c ON c."demandeId" = d.id
       WHERE c.statut = 'A_OUVRIR' AND c.mode = 'NORMAL' AND ch.poids > 0)`);
 }
+
+/**
+ * Connexion sans l'écran de développement (serveur `next start` local) : crée une session
+ * en base pour un compte du seed déjà relié à un utilisateur, puis pose le cookie.
+ */
+export async function connexionDirecte(page: Page, nom: string) {
+  const [c] = await sql<{ userId: string | null }>(
+    `SELECT "userId" FROM "Compte" WHERE "nomAffiche" = $1 LIMIT 1`,
+    [nom],
+  );
+  if (!c?.userId)
+    throw new Error(`Compte « ${nom} » sans utilisateur : s'y connecter une fois en dev.`);
+  const jeton = crypto.randomUUID();
+  await sql(
+    `INSERT INTO "Session" ("sessionToken", "userId", expires, "updatedAt")
+     VALUES ($1, $2, now() + interval '1 hour', now())`,
+    [jeton, c.userId],
+  );
+  const base = new URL(page.url() === "about:blank" ? "http://localhost" : page.url());
+  await page
+    .context()
+    .addCookies([{ name: "authjs.session-token", value: jeton, domain: base.hostname, path: "/" }]);
+}
+
+/** Connexion de développement si l'écran la propose, sinon par session directe. */
+export async function connexionAuto(page: Page, nom: string) {
+  await page.goto("/admin/connexion");
+  const bouton = page.getByRole("button", { name: new RegExp(`^${nom}`) });
+  if (await bouton.count()) {
+    await bouton.click();
+    await expect(page).toHaveURL(/\/admin(\/acces-refuse)?$/);
+  } else await connexionDirecte(page, nom);
+}
