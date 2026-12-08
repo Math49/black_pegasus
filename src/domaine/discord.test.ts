@@ -211,7 +211,7 @@ describe("construireMessage", () => {
     const urls = m.embeds.map((f) => f.url);
     expect(new Set(urls).size).toBe(3);
     expect(urls[1]).toBe(`${BASE}/cards?q=Kraken#catalogue`);
-    expect(urls[2]).toBe(`${BASE}/cards?q=Kraken#3`);
+    expect(urls[2]).toBe(`${BASE}/cards?q=Kraken&fiche=3#catalogue`);
     // Plusieurs cartes : le bouton mène au catalogue entier.
     expect(m.components[0]!.components[0]!.url).toBe(`${BASE}/cards`);
 
@@ -227,7 +227,7 @@ describe("construireMessage", () => {
     });
     expect(boosters.embeds.map((f) => f.url)).toEqual([
       `${BASE}/cards/boosters`,
-      `${BASE}/cards/boosters#2`,
+      `${BASE}/cards/boosters?fiche=2`,
     ]);
   });
 

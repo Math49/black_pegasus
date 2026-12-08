@@ -373,7 +373,12 @@ export function construireMessage(p: {
   const vues = new Set<string>();
   fiches.forEach((f, i) => {
     if (!f.url) return;
-    if (vues.has(f.url)) f.url = `${f.url.split("#")[0]}#${i + 1}`;
+    if (vues.has(f.url)) {
+      // Paramètre de requête plutôt que fragment, que Discord peut ignorer en comparant.
+      const [avant, fragment] = f.url.split("#");
+      const u = `${avant}${avant!.includes("?") ? "&" : "?"}fiche=${i + 1}`;
+      f.url = fragment ? `${u}#${fragment}` : u;
+    }
     vues.add(f.url);
   });
 
