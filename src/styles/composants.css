@@ -1595,6 +1595,11 @@
     width: min(600px, 100%);
     height: min(540px, 110vw);
     min-height: 380px;
+    /* Bords fondus : halo, particules et languette ne s'arrêtent jamais net */
+    mask:
+      linear-gradient(90deg, transparent, var(--bp-black) 8%, var(--bp-black) 92%, transparent),
+      linear-gradient(transparent, var(--bp-black) 8%, var(--bp-black) 92%, transparent);
+    mask-composite: intersect;
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;

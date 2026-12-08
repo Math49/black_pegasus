@@ -320,7 +320,7 @@ function Contenu({
       if (halo.current) {
         const m = halo.current.material as THREE.MeshBasicMaterial;
         m.opacity = reglage.halo * doux * (0.85 + Math.sin(t * 2) * 0.15);
-        halo.current.scale.setScalar(1 + doux * 0.4 + Math.sin(t * 1.6) * 0.04);
+        halo.current.scale.setScalar(1 + doux * 0.15 + Math.sin(t * 1.6) * 0.03);
       }
       // Explosion de particules au retournement.
       const pts = particules.current;
@@ -429,7 +429,8 @@ function Contenu({
 
       <group ref={carte} visible={false}>
         <mesh ref={halo} position={[0, 0, -0.2]}>
-          <planeGeometry args={[LARGEUR_CARTE * 2.6, HAUTEUR_CARTE * 2]} />
+          {/* Halo contenu dans la scène : il s'éteint avant les bords du canvas. */}
+          <planeGeometry args={[LARGEUR_CARTE * 1.9, HAUTEUR_CARTE * 1.45]} />
           <meshBasicMaterial
             map={textures.halo}
             transparent
