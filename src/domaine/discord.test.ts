@@ -43,6 +43,9 @@ import {
   variablesDe,
   verifierAnnoncePrete,
   verifierModele,
+  ESPACE_SANS_CHASSE,
+  EXEMPLES,
+  segmentsApercu,
   type Modele,
 } from "./discord";
 
@@ -105,7 +108,7 @@ describe("gabarits", () => {
 describe("neutralisation", () => {
   it("échappe le markdown et désamorce les mentions", () => {
     expect(neutraliser("**gras** [lien](x)")).toBe("\\*\\*gras\\*\\* \\[lien\\]\\(x\\)");
-    expect(neutraliser("@everyone")).toBe("@​everyone");
+    expect(neutraliser("@everyone")).toBe(`@${ESPACE_SANS_CHASSE}everyone`);
     expect(neutraliser("<@123>")).not.toContain("<@");
   });
 });
@@ -499,4 +502,33 @@ describe("annonces", () => {
 
 it("chaque type déclare au moins une variable", () => {
   for (const t of TYPES) expect(TYPES_MESSAGE[t].variables.length).toBeGreaterThan(0);
+});
+
+describe("exemples et aperçu", () => {
+  it("fournit un exemple conforme à chaque modèle de départ", () => {
+    for (const t of TYPES) {
+      const m = construireMessage({
+        type: t,
+        modele: modele({ titre: "{carte}", texte: "", libelleBouton: "" }),
+        donnees: { elements: [EXEMPLES[t]] },
+        baseUrl: BASE,
+      });
+      expect(m.embeds).toHaveLength(1);
+    }
+  });
+
+  it("découpe le markdown en segments", () => {
+    expect(segmentsApercu(`a **b** *c* \\*d\\* @${ESPACE_SANS_CHASSE}e`)).toEqual([
+      { texte: "a " },
+      { texte: "b", gras: true },
+      { texte: " " },
+      { texte: "c", italique: true },
+      { texte: " *d* @e" },
+    ]);
+    const [date, , relatif] = segmentsApercu("<t:1765569600:f> (<t:1765569600:R>)", "UTC");
+    expect(date).toEqual({ texte: "12 décembre 2025 à 20:00", date: true });
+    expect(relatif).toEqual({ texte: "dans quelques jours", date: true });
+    expect(segmentsApercu("**\\*x\\***")).toEqual([{ texte: "*x*", gras: true }]);
+    expect(segmentsApercu("")).toEqual([]);
+  });
 });

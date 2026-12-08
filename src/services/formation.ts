@@ -8,7 +8,10 @@ import type { CompteConnecte } from "@/lib/garde";
 import { maintenant } from "@/lib/horloge";
 import { prisma } from "@/lib/prisma";
 import { enTransaction, type Tx } from "@/lib/transaction";
+import { nomCompte } from "@/domaine/comptes";
+import { suiviContact, valeursDemandeLicence } from "@/domaine/discord";
 import { journaliser } from "./audit";
+import { suivreEvenementTx, publierEvenementTx } from "./discordFile";
 
 export const lirePermisPublics = cache(async () => {
   await connection();
@@ -140,12 +143,30 @@ export async function recevoirDemande(donnees: DemandeFormation) {
       throw new ErreurMetier(
         "Ce permis n’est plus proposé. Choisissez un autre permis ou une demande générale.",
       );
-    const demande = await tx.demandeContact.create({ data: { ...donnees, creeLe: instant } });
+    const demande = await tx.demandeContact.create({
+      data: { ...donnees, creeLe: instant },
+      include: { permis: { select: { nom: true, domaine: { select: { nom: true } } } } },
+    });
     // L’audit public ne recopie ni message, ni coordonnées.
     await journaliser(tx, {
       compteId: null,
       action: "formation.demande",
       cible: `DemandeContact:${demande.id}`,
+    });
+    await publierEvenementTx(tx, {
+      type: "DEMANDE_LICENCE",
+      cible: `DemandeContact:${demande.id}`,
+      donnees: {
+        elements: [
+          valeursDemandeLicence({
+            nomRp: demande.nomRp,
+            telephone: demande.telephone,
+            permis: demande.permis?.nom ?? null,
+            domaine: demande.permis?.domaine.nom ?? null,
+            message: demande.message,
+          }),
+        ],
+      },
     });
   });
   revalidatePath("/admin", "layout");
@@ -184,6 +205,12 @@ export async function traiterDemande(acteur: CompteConnecte, id: string) {
       action: "formation.demande.traiter",
       cible: `DemandeContact:${id}`,
     });
+    await suivreEvenementTx(
+      tx,
+      "DEMANDE_LICENCE",
+      `DemandeContact:${id}`,
+      suiviContact(nomCompte(acteur)),
+    );
   });
   revalidatePath("/admin", "layout");
 }

@@ -15,7 +15,9 @@ import type { CompteConnecte } from "@/lib/garde";
 import { maintenant } from "@/lib/horloge";
 import { prisma } from "@/lib/prisma";
 import { enTransaction, type Tx } from "@/lib/transaction";
+import { valeursEnchere } from "@/domaine/discord";
 import { journaliser } from "./audit";
+import { publierEvenementTx } from "./discordFile";
 import { vendreTx } from "./cards";
 
 // Enchères de cartes (REFONTE-ADMIN § 5) : transactions, verrous et journal.
@@ -139,7 +141,33 @@ export async function ouvrirEnchereTx(
     cible: `Enchere:${e.id}`,
     details: { carte: carte.nom, ...p },
   });
+  await annoncerOuvertureTx(tx, e, carte);
   return e;
+}
+
+/** Message Discord « Enchère ouverte » (ouverture et relance). */
+async function annoncerOuvertureTx(
+  tx: Tx,
+  e: { id: string; montantDepart: number; pasMinimum: number; finPrevue: Date },
+  carte: { id: string; nom: string; photo: string | null },
+) {
+  await publierEvenementTx(tx, {
+    type: "ENCHERE_OUVERTE",
+    cible: `Enchere:${e.id}`,
+    donnees: {
+      elements: [
+        valeursEnchere({
+          id: e.id,
+          carteId: carte.id,
+          carteNom: carte.nom,
+          avecPhoto: carte.photo !== null,
+          montantDepart: e.montantDepart,
+          pas: e.pasMinimum,
+          fin: e.finPrevue,
+        }),
+      ],
+    },
+  });
 }
 
 /** Verrou sur l'enchère : les offres et décisions simultanées s'excluent. */
@@ -177,6 +205,22 @@ export async function deposerOffre(
       action: "enchere.offre",
       cible: `Enchere:${enchereId}`,
       details: { carte: e.carte.nom, montant: o.montant, prolongee: fin > e.finPrevue },
+    });
+    await publierEvenementTx(tx, {
+      type: "ENCHERE_OFFRE",
+      cible: `Enchere:${enchereId}`,
+      donnees: {
+        elements: [
+          valeursEnchere({
+            id: enchereId,
+            carteId: e.carteId,
+            carteNom: e.carte.nom,
+            avecPhoto: e.carte.photo !== null,
+            montant: o.montant,
+            fin,
+          }),
+        ],
+      },
     });
     return { finPrevue: fin };
   });
@@ -277,10 +321,11 @@ export async function relancerEnchere(acteur: CompteConnecte, id: string) {
     const e = await verrouiller(tx, id);
     if (etatEnchere(e, e.offres, instant) !== "sans_offre")
       throw new ErreurMetier("Seule une enchère terminée sans offre peut être relancée.");
-    await tx.enchere.update({
+    const relancee = await tx.enchere.update({
       where: { id },
-      data: { debut: instant, finPrevue: finInitiale(instant, e.dureeHeures) },
+      data: { debut: instant, finPrevue: finInitiale(instant, e.dureeHeures), finAnnonceeLe: null },
     });
+    await annoncerOuvertureTx(tx, relancee, e.carte);
     await journaliser(tx, {
       compteId: acteur.id,
       action: "enchere.relancer",

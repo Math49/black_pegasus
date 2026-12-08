@@ -121,6 +121,13 @@ export async function BarreLaterale() {
     },
     {
       groupe: "Administration",
+      href: "/admin/discord/reglages",
+      libelle: "Discord",
+      icone: "discussion",
+      visible: peut(r, "discord.regler"),
+    },
+    {
+      groupe: "Administration",
       href: "/admin/parametres",
       libelle: "Paramètres",
       icone: "reglages",

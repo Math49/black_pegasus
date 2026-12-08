@@ -33,7 +33,15 @@ import type { CompteConnecte } from "@/lib/garde";
 import { maintenant } from "@/lib/horloge";
 import { prisma } from "@/lib/prisma";
 import { enTransaction, type Tx } from "@/lib/transaction";
+import {
+  suiviDemandeBooster,
+  suiviRemise,
+  valeursDemandeBooster,
+  valeursOuvertureBooster,
+} from "@/domaine/discord";
+import { nomCompte } from "@/domaine/comptes";
 import { journaliser } from "./audit";
+import { publierEvenementTx, suivreEvenementTx } from "./discordFile";
 import { inscrireMouvement, lireRegles } from "./mouvements";
 import { enregistrerFichier, supprimerFichier } from "./stockage";
 
@@ -442,6 +450,11 @@ export async function recevoirDemandeBooster(d: DemandeBoosterSaisie) {
       cible: `DemandeBooster:${demande.id}`,
       details: { type: type.nom, quantite: d.quantite },
     });
+    await publierEvenementTx(tx, {
+      type: "DEMANDE_BOOSTER",
+      cible: `DemandeBooster:${demande.id}`,
+      donnees: { elements: [valeursDemandeBooster(demande)] },
+    });
   });
   revaliderBoosters();
 }
@@ -569,6 +582,12 @@ export async function validerDemandeBooster(acteur: CompteConnecte, id: string) 
       cible: `DemandeBooster:${numero}`,
       details: { type: d.typeNom, quantite: d.quantite, montant: d.montant },
     });
+    await suivreEvenementTx(
+      tx,
+      "DEMANDE_BOOSTER",
+      `DemandeBooster:${id}`,
+      suiviDemandeBooster("VALIDEE", nomCompte(acteur), numero),
+    );
     return numero;
   });
   revaliderBoosters();
@@ -596,6 +615,12 @@ export async function refuserDemandeBooster(
       cible: `DemandeBooster:${id}`,
       details: { type: d.typeNom, quantite: d.quantite, motif },
     });
+    await suivreEvenementTx(
+      tx,
+      "DEMANDE_BOOSTER",
+      `DemandeBooster:${id}`,
+      suiviDemandeBooster("REFUSEE", nomCompte(acteur)),
+    );
   });
   revaliderBoosters();
 }
@@ -786,6 +811,23 @@ export async function ouvrirBooster(code: string): Promise<ResultatOuverture> {
         poids: tirage.poidsAppliques.map((p) => `${p.rareteId}:${p.poids}`).join(" "),
       },
     });
+    await publierEvenementTx(tx, {
+      type: "OUVERTURE_BOOSTER",
+      cible: `CodeBooster:${c.id}`,
+      donnees: {
+        elements: [
+          valeursOuvertureBooster({
+            numero: c.demande.numero,
+            prenom: c.demande.prenom,
+            nom: c.demande.nom,
+            typeNom: c.demande.typeNom,
+            carteNom: tirage.carte.nom,
+            rareteNom: rarete.nom,
+            carteId: tirage.carte.id,
+          }),
+        ],
+      },
+    });
     return versResultat(ouvert);
   });
   // Le panel seulement : la disponibilité publique ne change pas (stock et réserve baissent
@@ -836,6 +878,12 @@ export async function remettreCarteBooster(acteur: CompteConnecte, codeId: strin
       cible: `CodeBooster:${formaterCode(c.code)}`,
       details: { carte: c.carteNom },
     });
+    await suivreEvenementTx(
+      tx,
+      "OUVERTURE_BOOSTER",
+      `CodeBooster:${codeId}`,
+      suiviRemise(nomCompte(acteur)),
+    );
   });
   revaliderBoosters();
 }

@@ -196,11 +196,14 @@ export function couper(texte: string, max: number): string {
  * Valeur insérée dans un message : le markdown est échappé et les mentions (@everyone, <@id>)
  * sont désamorcées par un espace sans chasse. Les liens masqués tombent avec les crochets.
  */
+/** Espace sans chasse : coupe une mention sans changer l'affichage. */
+export const ESPACE_SANS_CHASSE = String.fromCharCode(0x200b);
+
 export function neutraliser(valeur: string): string {
   return valeur
     .replace(/[\\*_~`|>[\]()#-]/g, (c) => `\\${c}`)
-    .replace(/@/g, "@​")
-    .replace(/</g, "<​");
+    .replace(/@/g, `@${ESPACE_SANS_CHASSE}`)
+    .replace(/</g, `<${ESPACE_SANS_CHASSE}`);
 }
 
 // ── Modèles ─────────────────────────────────────────────────────────────────
@@ -717,4 +720,156 @@ export function verifierAnnoncePrete(a: {
     throw new ErreurMetier(
       a.genre === "PROMOTION" ? "Titre requis." : "Sélectionnez au moins un élément à annoncer.",
     );
+}
+
+// ── Exemples (aperçu et envoi de test) ─────────────────────────────────────
+
+const FIN_EXEMPLE = new Date("2026-12-12T20:00:00Z");
+
+/** Élément fictif par type : aperçu du panel et message de test. */
+export const EXEMPLES: Record<TypeMessageDiscord, Element> = {
+  DEMANDE_BOOSTER: valeursDemandeBooster({
+    id: "exemple",
+    prenom: "Ada",
+    nom: "Lovelace",
+    telephone: "555-0142",
+    typeNom: "Éclat",
+    quantite: 3,
+    montant: 15000,
+  }),
+  OUVERTURE_BOOSTER: {
+    ...valeursOuvertureBooster({
+      numero: "BPB-2026-0042",
+      prenom: "Ada",
+      nom: "Lovelace",
+      typeNom: "Éclat",
+      carteNom: "Dragon d'or",
+      rareteNom: "Légendaire",
+      carteId: "exemple",
+    }),
+    _image: "/images/bp-logo.png",
+  },
+  DEMANDE_LICENCE: valeursDemandeLicence({
+    nomRp: "Jack Hawkins",
+    telephone: "555-0177",
+    permis: "Licence de pilote d'avion",
+    domaine: "Aérien",
+    message: "Bonjour, je souhaite passer la licence la semaine prochaine.",
+  }),
+  NOUVELLES_CARTES: {
+    ...valeursCarte({
+      id: "exemple",
+      nom: "Dragon d'or",
+      categorie: "Mythes",
+      prix: 28000,
+      stock: 2,
+      avecPhoto: false,
+    }),
+    _image: "/images/bp-logo.png",
+  },
+  RETOUR_STOCK: {
+    ...valeursCarte({
+      id: "exemple",
+      nom: "Loup des neiges",
+      categorie: "Faune",
+      prix: 9000,
+      stock: 1,
+      avecPhoto: false,
+    }),
+    _image: "/images/bp-logo.png",
+  },
+  NOUVEAUX_BOOSTERS: {
+    ...valeursBooster({
+      nom: "Couronne",
+      description: "Une carte épuisée, introuvable ailleurs.",
+      prix: 50000,
+      illustration: null,
+    }),
+    _image: "/images/bp-logo.png",
+  },
+  PROMOTION: {
+    ...valeursPromotion({
+      titre: "Week-end boosters",
+      texte: "**−20 %** sur tous les boosters jusqu'à dimanche soir.",
+      image: null,
+      lien: "/cards/boosters",
+      libelleBouton: "J'en profite",
+    }),
+    _image: "/images/bp-logo.png",
+  },
+  ENCHERE_OUVERTE: {
+    ...valeursEnchere({
+      id: "exemple",
+      carteId: "exemple",
+      carteNom: "Phénix",
+      avecPhoto: false,
+      montantDepart: 10000,
+      pas: 500,
+      fin: FIN_EXEMPLE,
+    }),
+    _image: "/images/bp-logo.png",
+  },
+  ENCHERE_OFFRE: valeursEnchere({
+    id: "exemple",
+    carteId: "exemple",
+    carteNom: "Phénix",
+    avecPhoto: false,
+    montant: 12500,
+    fin: FIN_EXEMPLE,
+  }),
+  ENCHERE_TERMINEE: {
+    ...valeursEnchere({
+      id: "exemple",
+      carteId: "exemple",
+      carteNom: "Phénix",
+      avecPhoto: false,
+      montant: 14000,
+    }),
+    _image: "/images/bp-logo.png",
+  },
+};
+
+// ── Aperçu du markdown Discord (panel) ─────────────────────────────────────
+
+export type Segment = { texte: string; gras?: boolean; italique?: boolean; date?: boolean };
+
+const formaterHorodatage = (secondes: number, style: string, fuseau: string) => {
+  const d = new Date(secondes * 1000);
+  if (style === "R") return "dans quelques jours";
+  return d.toLocaleString("fr-FR", {
+    timeZone: fuseau,
+    dateStyle: "long",
+    timeStyle: "short",
+  });
+};
+
+/**
+ * Découpe un texte Discord en segments affichables : **gras**, *italique*, échappements
+ * (\*), horodatages <t:…> et espaces sans chasse retirés. Suffisant pour l'aperçu du panel.
+ */
+export function segmentsApercu(texte: string, fuseau = "Europe/Paris"): Segment[] {
+  const segments: Segment[] = [];
+  const motif = /\\(.)|\*\*((?:\\.|[^\\])+?)\*\*|\*((?:\\.|[^\\*])+?)\*|<t:(\d+):([a-zA-Z])>/g;
+  let dernier = 0;
+  const pousser = (s: Segment) => {
+    const t = s.texte.replaceAll(ESPACE_SANS_CHASSE, "");
+    if (t) segments.push({ ...s, texte: t });
+  };
+  for (const m of texte.matchAll(motif)) {
+    if (m.index > dernier) pousser({ texte: texte.slice(dernier, m.index) });
+    if (m[1] !== undefined) pousser({ texte: m[1] });
+    else if (m[2] !== undefined) pousser({ texte: m[2].replace(/\\(.)/g, "$1"), gras: true });
+    else if (m[3] !== undefined) pousser({ texte: m[3].replace(/\\(.)/g, "$1"), italique: true });
+    else pousser({ texte: formaterHorodatage(Number(m[4]), m[5]!, fuseau), date: true });
+    dernier = m.index + m[0].length;
+  }
+  if (dernier < texte.length) pousser({ texte: texte.slice(dernier) });
+  // Fusionne les segments simples consécutifs (échappements).
+  return segments.reduce<Segment[]>((acc, s) => {
+    const p = acc.at(-1);
+    if (p && !p.gras && !p.italique && !p.date && !s.gras && !s.italique && !s.date)
+      p.texte += s.texte;
+    else acc.push({ ...s });
+    return acc;
+  }, []);
 }
