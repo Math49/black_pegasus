@@ -5,6 +5,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import {
   EXEMPLES,
   TYPES,
+  lienInvitation,
   lireReglagesStaff,
   verifierModele,
   type Modele,
@@ -210,4 +211,14 @@ export async function lireSalonsEtRoles(guildId: string): Promise<SalonsEtRoles>
   } catch {
     return null;
   }
+}
+
+/** Lien d'invitation du bot pour le bouton public « S'abonner » ; null si le bot est désactivé. */
+export async function lireLienAbonnement(): Promise<string | null> {
+  const p = await prisma.parametresDiscord.findUnique({
+    where: { id: 1 },
+    select: { actif: true },
+  });
+  if (!p?.actif) return null;
+  return lienInvitation(process.env.AUTH_DISCORD_ID ?? "");
 }

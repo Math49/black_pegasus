@@ -4,6 +4,7 @@ import { lireFilialesVisibles, lireParametresSite } from "@/services/site";
 import { NumerosTelephone } from "./NumerosTelephone";
 import { Rule } from "../ui/Rule";
 import { Icon } from "../ui/Icon";
+import { AbonnementDiscord } from "./AbonnementDiscord";
 
 const lien =
   "flex min-h-11 items-center text-sm text-texte-doux transition-colors hover:text-texte";
@@ -71,6 +72,7 @@ export async function PiedDePage() {
               <span className="text-sm text-texte-doux">{f.horaires}</span>
             </div>
           ))}
+          <AbonnementDiscord variante="pied" />
         </div>
         <Rule />
         <div className="flex flex-wrap justify-between gap-3 text-[12.5px] text-texte-attenue">

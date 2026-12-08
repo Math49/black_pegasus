@@ -6,6 +6,7 @@ import { urlPhoto } from "@/services/stockage";
 import { Wrap } from "@/composants/site/Mise";
 import { EnTeteSection } from "@/composants/site/Vitrine";
 import { SaisieCode } from "@/composants/site/boosters/SaisieCode";
+import { AbonnementDiscord } from "@/composants/site/AbonnementDiscord";
 import { VitrineBoosters } from "@/composants/site/boosters/VitrineBoosters";
 
 export async function generateMetadata() {
@@ -45,6 +46,7 @@ async function Boosters() {
             quantiteMax: b.quantiteMax,
           }))}
         />
+        <AbonnementDiscord variante="encart" />
       </Wrap>
     </div>
   );

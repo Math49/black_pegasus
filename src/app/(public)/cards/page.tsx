@@ -9,6 +9,7 @@ import { maintenant } from "@/lib/horloge";
 import { lireCartesPubliques } from "@/services/cards";
 import { lireEncheresOuvertes } from "@/services/encheres";
 import { lireFiliale } from "@/services/site";
+import { AbonnementDiscord } from "@/composants/site/AbonnementDiscord";
 import { BoutonAppeler } from "@/composants/site/BoutonAppeler";
 import { CarteCollection } from "@/composants/site/CarteCollection";
 import { RangeeDefilante } from "@/composants/site/RangeeDefilante";
@@ -275,6 +276,7 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/cards">["sear
             </Apparition>
           </>
         )}
+        <AbonnementDiscord variante="encart" />
       </Wrap>
     </div>
   );
