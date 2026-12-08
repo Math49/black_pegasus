@@ -298,18 +298,34 @@ function Contenu({
     }
 
     if (phase === "dechirure" || phase === "revele") {
-      // 0 → 0,7 s : la bande s'arrache ; 0,4 → 1,2 s : le sachet descend et s'efface.
-      const p1 = Math.min(1, ecoule / 0.7);
-      const p2 = Math.min(1, Math.max(0, (ecoule - 0.4) / 0.8));
+      // 0 → 0,5 s : la languette se décolle par la gauche en pivotant sur son coin droit ;
+      // 0,5 → 1,2 s : elle s'arrache vers la droite (reste dans le cadre l'essentiel du
+      // mouvement) ; 0,8 → 1,6 s : le sachet descend et s'efface.
+      const p1 = Math.min(1, ecoule / 0.5);
+      const pArrache = Math.min(1, Math.max(0, (ecoule - 0.5) / 0.7));
+      const p2 = Math.min(1, Math.max(0, (ecoule - 0.8) / 0.8));
       if (bande.current) {
-        bande.current.position.set(p1 * 1.8, yBande + p1 * 1.4, zBande + p1);
-        bande.current.rotation.set(p1 * 1.2, 0, -p1 * 2.4);
+        const decolle = 1 - Math.pow(1 - p1, 2);
+        const vol = pArrache * pArrache;
+        const angle = 0.2 * decolle + 1.1 * vol;
+        const demi = LARGEUR_SACHET / 2;
+        const pivotX = demi + vol * 2.6;
+        const pivotY = yBande + vol * 0.15;
+        // Le coin droit reste accroché, le bord gauche se soulève.
+        bande.current.position.set(
+          pivotX - Math.cos(angle) * demi,
+          pivotY + Math.sin(angle) * demi,
+          zBande + 0.05 * decolle + vol * 0.6,
+        );
+        bande.current.rotation.set(0.25 * decolle + vol * 0.6, 0, -angle);
       }
+      // Le sachet tressaille pendant la déchirure.
+      const tressaille = p1 < 1 ? Math.sin(ecoule * 60) * 0.012 * (1 - p1) : 0;
       s.position.set(0, -p2 * 3, -p2 * 0.5);
-      s.rotation.set(0, 0, 0);
+      s.rotation.set(0, 0, tressaille);
       s.visible = p2 < 1;
-      // 0,6 → 1,8 s : la carte monte puis se retourne.
-      const p3 = Math.min(1, Math.max(0, (ecoule - 0.6) / 1.2));
+      // 0,9 → 2,1 s : la carte monte puis se retourne.
+      const p3 = Math.min(1, Math.max(0, (ecoule - 0.9) / 1.2));
       const doux = 1 - Math.pow(1 - p3, 3);
       c.visible = p3 > 0;
       // La carte sort de derrière le sachet, puis passe devant.
@@ -325,7 +341,7 @@ function Contenu({
       // Explosion de particules au retournement.
       const pts = particules.current;
       if (pts) {
-        const tp = Math.max(0, ecoule - 1.3);
+        const tp = Math.max(0, ecoule - 1.6);
         pts.visible = tp > 0 && tp < 3;
         const pos = pts.geometry.getAttribute("position") as THREE.BufferAttribute;
         for (let i = 0; i < pos.count; i++)
