@@ -18,6 +18,7 @@ import {
   categoriesMouvementInitiales,
   filialesInitiales,
   formationInitiale,
+  modelesDiscordInitiaux,
   reglement,
   reglesInitiales,
   textesSite,
@@ -112,6 +113,12 @@ async function main() {
       });
     }
     console.log("✓ Catégories présentes.");
+
+    // Bot Discord : réglages (désactivé) et modèles de départ, créés s'ils manquent.
+    await prisma.parametresDiscord.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
+    for (const m of modelesDiscordInitiaux)
+      await prisma.modeleMessage.upsert({ where: { type: m.type }, create: m, update: {} });
+    console.log("✓ Bot Discord : réglages et modèles présents.");
 
     const admin = await prisma.compte.upsert({
       where: { discordId: adminDiscordId },

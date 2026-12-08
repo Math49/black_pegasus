@@ -47,6 +47,16 @@ const MATRICE = {
   "booster.traiter": TOUS,
   /** Annuler un code non ouvert (contre-passation). */
   "booster.annulerCode": ADMIN,
+  /** Section Discord : état du bot, serveurs, annonces envoyées (CONCEPTION-DISCORD D17). */
+  "discord.consulter": TOUS,
+  /** Réglages du bot, serveur staff et modèles de messages. */
+  "discord.regler": ADMIN,
+  /** Brouillons d'annonces. */
+  "discord.rediger": TOUS,
+  /** Envoi d'une annonce aux serveurs abonnés. */
+  "discord.annoncer": ADMIN,
+  /** Bloquer ou débloquer un serveur. */
+  "discord.bloquer": ADMIN,
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Action = keyof typeof MATRICE;

@@ -23,6 +23,7 @@ import {
   descriptions,
   filialesInitiales,
   formationInitiale,
+  modelesDiscordInitiaux,
   reglement,
   textesGroupe,
   textesSite,
@@ -211,7 +212,8 @@ async function main() {
          "Categorie", "Compteur", "Parametres", "Filiale", "Session", "Account", "User", "VerificationToken",
          "Compte", "DomainePermis", "Permis", "DemandeContact", "VenteCarte", "Carte",
          "CategorieCarte", "CodeBooster", "DemandeBooster", "ChanceBooster", "TypeBooster",
-         "Rarete" RESTART IDENTITY CASCADE`,
+         "Rarete", "ParametresDiscord", "ModeleMessage", "ServeurDiscord", "AbonnementServeur",
+         "EvenementDiscord", "EnvoiDiscord", "Annonce" RESTART IDENTITY CASCADE`,
       );
 
       // ── Catégories de mouvements (créées par la migration ; recréées si besoin) ──
@@ -246,6 +248,10 @@ async function main() {
           reglement,
         },
       });
+
+      // ── Bot Discord : désactivé, modèles de départ ──
+      await tx.parametresDiscord.create({ data: { id: 1 } });
+      await tx.modeleMessage.createMany({ data: [...modelesDiscordInitiaux] });
 
       // ── Formation : catalogue validé, demandes de démonstration ──
       for (const { permis, ...domaine } of formationInitiale) {

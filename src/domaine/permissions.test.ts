@@ -43,6 +43,11 @@ describe("peut (HANDOFF § 7.9)", () => {
     ["booster.regler", true, false],
     ["booster.traiter", true, true],
     ["booster.annulerCode", true, false],
+    ["discord.consulter", true, true],
+    ["discord.regler", true, false],
+    ["discord.rediger", true, true],
+    ["discord.annoncer", true, false],
+    ["discord.bloquer", true, false],
   ];
 
   it.each(tableau)("%s : admin %s, gestionnaire %s", (action, admin, gestionnaire) => {
@@ -147,6 +152,7 @@ describe("rôle FISC (consultation seule)", () => {
       expect(peut("FISC", a), a).toBe(false);
     expect(peut("FISC", "tableauDeBord.consulter")).toBe(false);
     expect(peut("FISC", "vehicule.consulter")).toBe(false);
+    expect(peut("FISC", "discord.consulter")).toBe(false);
   });
 
   it("page d'arrivée du panel", () => {

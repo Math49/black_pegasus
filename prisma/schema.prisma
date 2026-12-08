@@ -285,6 +285,10 @@ model Compte {
   boostersTraites   DemandeBooster[]
   codesRemis        CodeBooster[]    @relation("CodeRemisPar")
   codesAnnules      CodeBooster[]    @relation("CodeAnnulePar")
+  modelesDiscord    ModeleMessage[]
+  serveursBloques   ServeurDiscord[]
+  annoncesCreees    Annonce[]        @relation("AnnonceCreePar")
+  annoncesEnvoyees  Annonce[]        @relation("AnnonceEnvoyeePar")
 }
 
 /// Séquences annuelles (contrats, déclarations).
@@ -415,6 +419,8 @@ model Carte {
   rareteId    String?
   rarete      Rarete?        @relation(fields: [rareteId], references: [id])
   codesGagnes CodeBooster[]
+  /// Dernière annonce Discord de la carte (filtre « jamais annoncées »)
+  annonceeLe  DateTime?
 
   @@index([categorieId, ordre])
 }
@@ -497,6 +503,8 @@ model Enchere {
   creeParId           String
   creePar             Compte         @relation(fields: [creeParId], references: [id])
   creeLe              DateTime       @default(now())
+  /// Fin annoncée sur Discord (le bot ne l'annonce qu'une fois)
+  finAnnonceeLe       DateTime?
   offres              OffreEnchere[]
 
   @@index([carteId, statut])
@@ -564,6 +572,8 @@ model TypeBooster {
   ordre                 Int              @default(0)
   visible               Boolean          @default(true)
   supprimeLe            DateTime?
+  /// Dernière annonce Discord du type
+  annonceLe             DateTime?
   chances               ChanceBooster[]
   demandes              DemandeBooster[]
 }
@@ -646,6 +656,173 @@ model CodeBooster {
   @@index([demandeId])
   @@index([statut, mode])
   @@index([statut, ouvertLe])
+}
+
+// ── Bot Discord (docs/CONCEPTION-DISCORD.md) ───────────────────────────────
+
+enum TypeMessageDiscord {
+  DEMANDE_BOOSTER
+  OUVERTURE_BOOSTER
+  DEMANDE_LICENCE
+  NOUVELLES_CARTES
+  RETOUR_STOCK
+  NOUVEAUX_BOOSTERS
+  PROMOTION
+  ENCHERE_OUVERTE
+  ENCHERE_OFFRE
+  ENCHERE_TERMINEE
+}
+
+enum StatutEnvoiDiscord {
+  EN_ATTENTE
+  /// Échec temporaire : nouvel essai prévu
+  ECHEC
+  ENVOYE
+  /// Échec définitif ou tentatives épuisées
+  ABANDONNE
+}
+
+enum GenreAnnonce {
+  CARTES
+  RETOUR_STOCK
+  BOOSTERS
+  PROMOTION
+}
+
+enum StatutAnnonce {
+  BROUILLON
+  ENVOYEE
+}
+
+/// Réglages du bot (une seule ligne, id = 1). Les secrets restent dans l'environnement.
+model ParametresDiscord {
+  id             Int       @id @default(1)
+  actif          Boolean   @default(false)
+  /// Statut affiché par le bot (« Regarde les nouveaux boosters »)
+  statutBot      String    @default("")
+  serveurStaffId String?
+  /// { DEMANDE_BOOSTER | OUVERTURE_BOOSTER | DEMANDE_LICENCE : { actif, salonId, roleId? } }
+  staff          Json      @default("{}")
+  /// Salon du serveur staff qui reçoit les envois de test du panel
+  salonTestId    String?
+  /// Battement de cœur et identité du bot, écrits par le service bot
+  botVuLe        DateTime?
+  botNom         String?
+  botAvatar      String?
+}
+
+/// Modèle global d'un type de message (textes avec variables {nom}).
+model ModeleMessage {
+  type          TypeMessageDiscord @id
+  titre         String
+  texte         String
+  /// Clé d'un jeton de couleur (domaine/boosters : COULEURS)
+  couleur       String
+  pied          String             @default("")
+  libelleBouton String             @default("")
+  avecImage     Boolean            @default(true)
+  modifieLe     DateTime           @updatedAt
+  modifieParId  String?
+  modifiePar    Compte?            @relation(fields: [modifieParId], references: [id])
+}
+
+/// Serveur Discord où le bot a été ajouté.
+model ServeurDiscord {
+  guildId     String              @id
+  nom         String
+  icone       String?
+  membres     Int                 @default(0)
+  ajouteLe    DateTime
+  /// Bot expulsé ou serveur supprimé (les abonnements sont conservés)
+  retireLe    DateTime?
+  bloque      Boolean             @default(false)
+  bloqueLe    DateTime?
+  bloqueParId String?
+  bloquePar   Compte?             @relation(fields: [bloqueParId], references: [id])
+  abonnements AbonnementServeur[]
+}
+
+/// Type de message reçu par un serveur, réglé avec /configurer.
+model AbonnementServeur {
+  guildId             String
+  serveur             ServeurDiscord     @relation(fields: [guildId], references: [guildId], onDelete: Cascade)
+  type                TypeMessageDiscord
+  salonId             String
+  roleId              String?
+  actif               Boolean            @default(true)
+  /// Motif d'anomalie (salon supprimé, permission manquante) : envois suspendus
+  pause               String?
+  modifieLe           DateTime           @updatedAt
+  modifieParDiscordId String?
+
+  @@id([guildId, type])
+  @@index([type, actif])
+}
+
+/// File d'envoi : écrit dans la transaction de l'action, distribué par le bot.
+model EvenementDiscord {
+  id          String             @id @default(cuid())
+  type        TypeMessageDiscord
+  /// « DemandeBooster:… » : retrouve le message d'origine pour une mise à jour
+  cible       String
+  /// { intro?, elements: [{ variable: valeur }], suivi? }
+  donnees     Json
+  /// Modifie le message d'origine de la cible au lieu d'en poster un nouveau
+  maj         Boolean            @default(false)
+  annonceId   String?
+  annonce     Annonce?           @relation(fields: [annonceId], references: [id])
+  creeLe      DateTime           @default(now())
+  distribueLe DateTime?
+  envois      EnvoiDiscord[]
+
+  @@index([distribueLe, creeLe])
+  @@index([cible])
+}
+
+model EnvoiDiscord {
+  id            String             @id @default(cuid())
+  evenementId   String
+  evenement     EvenementDiscord   @relation(fields: [evenementId], references: [id], onDelete: Cascade)
+  guildId       String
+  salonId       String
+  /// Rôle mentionné (abonnement ou réglage staff)
+  roleId        String?
+  statut        StatutEnvoiDiscord @default(EN_ATTENTE)
+  tentatives    Int                @default(0)
+  prochainEssai DateTime           @default(now())
+  messageId     String?
+  erreur        String?
+  envoyeLe      DateTime?
+  creeLe        DateTime           @default(now())
+
+  @@index([statut, prochainEssai])
+  @@index([evenementId])
+}
+
+/// Annonce manuelle aux serveurs abonnés (écran Discord › Annonces).
+model Annonce {
+  id             String             @id @default(cuid())
+  genre          GenreAnnonce
+  statut         StatutAnnonce      @default(BROUILLON)
+  /// Promotion : titre et texte ; autres genres : texte d'introduction facultatif
+  titre          String             @default("")
+  texte          String             @default("")
+  /// Clé de stockage de l'image (promotion)
+  image          String?
+  lien           String?
+  libelleBouton  String?
+  carteIds       Json               @default("[]")
+  typeBoosterIds Json               @default("[]")
+  creeLe         DateTime           @default(now())
+  creeParId      String
+  creePar        Compte             @relation("AnnonceCreePar", fields: [creeParId], references: [id])
+  modifieLe      DateTime           @updatedAt
+  envoyeeLe      DateTime?
+  envoyeeParId   String?
+  envoyeePar     Compte?            @relation("AnnonceEnvoyeePar", fields: [envoyeeParId], references: [id])
+  evenements     EvenementDiscord[]
+
+  @@index([statut, creeLe])
 }
 
 model JournalAudit {

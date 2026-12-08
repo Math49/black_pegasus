@@ -326,3 +326,102 @@ export const categoriesMouvementInitiales = [
     systeme: false,
   },
 ] as const;
+
+/**
+ * Modèles de messages Discord de départ (docs/CONCEPTION-DISCORD.md § 2), créés s'ils manquent
+ * et modifiables ensuite dans Discord › Réglages. Variables : {nom} (voir src/domaine/discord.ts).
+ */
+export const modelesDiscordInitiaux = [
+  {
+    type: "DEMANDE_BOOSTER",
+    titre: "Nouvelle demande de boosters",
+    texte:
+      "**{prenom} {nom}** · {telephone}\n{quantite} × {booster} · **{montant}**\nÀ encaisser en jeu, puis à valider dans le panel.",
+    couleur: "violet",
+    pied: "Black Pégasus Cards",
+    libelleBouton: "Ouvrir dans le panel",
+    avecImage: false,
+  },
+  {
+    type: "OUVERTURE_BOOSTER",
+    titre: "Booster ouvert : {carte}",
+    texte:
+      "**{prenom} {nom}** a ouvert un booster {booster}.\nRareté : **{rarete}** · demande {numero}\nCarte à remettre en jeu.",
+    couleur: "violet",
+    pied: "Black Pégasus Cards",
+    libelleBouton: "Ouvrir dans le panel",
+    avecImage: true,
+  },
+  {
+    type: "DEMANDE_LICENCE",
+    titre: "Demande de licence : {permis}",
+    texte: "**{nom_rp}** · {telephone}\n{domaine}\n\n{message}",
+    couleur: "vert",
+    pied: "Black Pégasus Formation",
+    libelleBouton: "Ouvrir dans le panel",
+    avecImage: false,
+  },
+  {
+    type: "NOUVELLES_CARTES",
+    titre: "Nouvelle carte : {carte}",
+    texte: "{categorie} · **{prix}** · {stock} exemplaire(s)",
+    couleur: "violet",
+    pied: "Black Pégasus Cards",
+    libelleBouton: "Voir le catalogue",
+    avecImage: true,
+  },
+  {
+    type: "RETOUR_STOCK",
+    titre: "De retour en stock : {carte}",
+    texte: "{categorie} · **{prix}** · {stock} exemplaire(s)",
+    couleur: "violet",
+    pied: "Black Pégasus Cards",
+    libelleBouton: "Voir le catalogue",
+    avecImage: true,
+  },
+  {
+    type: "NOUVEAUX_BOOSTERS",
+    titre: "Nouveau booster : {booster}",
+    texte: "{description}\n\n**{prix}** le booster",
+    couleur: "or",
+    pied: "Black Pégasus Cards",
+    libelleBouton: "Voir les boosters",
+    avecImage: true,
+  },
+  {
+    type: "PROMOTION",
+    titre: "{titre}",
+    texte: "{texte}",
+    couleur: "or",
+    pied: "Black Pégasus Compagnie",
+    libelleBouton: "",
+    avecImage: true,
+  },
+  {
+    type: "ENCHERE_OUVERTE",
+    titre: "Enchère ouverte : {carte}",
+    texte: "Mise à prix **{montant_depart}** · pas de {pas}\nFin prévue {fin}",
+    couleur: "or",
+    pied: "Black Pégasus Cards",
+    libelleBouton: "Enchérir",
+    avecImage: true,
+  },
+  {
+    type: "ENCHERE_OFFRE",
+    titre: "Nouvelle offre : {carte}",
+    texte: "Meilleure offre **{montant}**\nFin prévue {fin}",
+    couleur: "or",
+    pied: "Black Pégasus Cards",
+    libelleBouton: "Surenchérir",
+    avecImage: false,
+  },
+  {
+    type: "ENCHERE_TERMINEE",
+    titre: "Enchère terminée : {carte}",
+    texte: "Meilleure offre : **{montant}**",
+    couleur: "or",
+    pied: "Black Pégasus Cards",
+    libelleBouton: "Voir l'enchère",
+    avecImage: true,
+  },
+] as const;
